@@ -1,7 +1,8 @@
 // 新着メールの確認と通知。Gmail の Atom フィードをログイン済み Cookie で取得する。
 importScripts('defaults.js');
 
-const APP_NAME = chrome.runtime.getManifest().name;
+// manifest の name は言語ファイル (_locales) を指しているので、表示名は i18n から読む
+const APP_NAME = chrome.i18n.getMessage('appName');
 const ALARM = 'gmx-check';
 const MAX_SEEN = 300; // 通知済みとして覚えておく ID の数 (フィードは最大 20 件)
 const MAX_NOTIFY = 5; // 一度に出す通知の上限。超えた分は 1 件にまとめる

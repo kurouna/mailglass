@@ -2,6 +2,8 @@
 
 Chrome ウェブストアのデベロッパー ダッシュボードに入力する内容です。説明文はストアでは書式なしのテキストとして表示されるので、コードブロックの中身をそのまま貼り付けてください。
 
+パッケージには日本語 (`_locales/ja`、既定) と英語 (`_locales/en`) の言語ファイルが入っています。そのためダッシュボードの「ストアの掲載情報」では言語を切り替えて、日本語と英語の説明文とスクリーンショットをそれぞれ入力できます。ストアでは、利用者のブラウザの言語に合わせてどちらかが表示されます。
+
 ## ストアの掲載情報
 
 ### 名前
@@ -10,17 +12,19 @@ Chrome ウェブストアのデベロッパー ダッシュボードに入力す
 Mailglass for Gmail
 ```
 
-(manifest.json の `name` がそのまま使われます)
+(言語ファイルの `appName` が使われます。日本語・英語とも同じ名前です)
 
 ### 概要 (132 文字以内)
 
-manifest.json の `description` が使われます。日本語のみの場合は現在の値のままで構いません。
+言語ファイルの `appDescription` が使われるので、ダッシュボードでの入力は不要です。
+
+日本語 (`_locales/ja/messages.json`):
 
 ```
 Gmail の見た目を今風に整え、新着メールをデスクトップ通知します。
 ```
 
-英語の掲載も用意する場合:
+英語 (`_locales/en/messages.json`):
 
 ```
 Give Gmail a modern, card-based look, with sender avatars, a command palette, reply popups and new mail notifications.
@@ -32,7 +36,7 @@ Give Gmail a modern, card-based look, with sender avatars, a command palette, re
 
 ### 言語
 
-日本語 (英語の掲載情報も追加する場合は English)
+既定の言語は日本語です (manifest.json の `default_locale`)。英語の掲載情報は、ダッシュボードの言語の切り替えで English を選んで入力します。
 
 ### 説明 (日本語)
 

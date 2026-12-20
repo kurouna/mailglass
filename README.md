@@ -80,6 +80,7 @@ Gmail の画面はそのまま使い、CSS と少しの JavaScript で上書き�
 | `background.js` | 新着の確認 (Gmail の Atom フィード) と通知 |
 | `options.html` / `options.js` | 設定画面 |
 | `defaults.js` | 設定の既定値 |
+| `_locales/` | ストアなどに表示する名前と概要 (日本語・英語) |
 
 - 新着の確認は、ログイン済みのブラウザの Cookie で `https://mail.google.com/mail/u/N/feed/atom` を読むだけで、OAuth やパスワードは使いません。データを外部に送ることもありません。詳しくは[プライバシーポリシー](PRIVACY.md)を参照してください。
 - 権限は `alarms` (定期確認)、`notifications` (通知)、`storage` (設定)、`https://mail.google.com/*` のみです。

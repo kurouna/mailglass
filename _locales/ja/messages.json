@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Mailglass for Gmail",
+    "description": "拡張機能の名前"
+  },
+  "appDescription": {
+    "message": "Gmail の見た目を今風に整え、新着メールをデスクトップ通知します。",
+    "description": "拡張機能の概要 (132 文字以内)"
+  }
+}

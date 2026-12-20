@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Mailglass for Gmail",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "Give Gmail a modern, card-based look, with sender avatars, a command palette, reply popups and new mail notifications.",
+    "description": "Extension summary (up to 132 characters)"
+  }
+}

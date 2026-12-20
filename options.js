@@ -1,5 +1,6 @@
 // 設定画面。変更は即座に chrome.storage.sync へ保存する。
-const APP_NAME = chrome.runtime.getManifest().name;
+// manifest の name は言語ファイル (_locales) を指しているので、表示名は i18n から読む
+const APP_NAME = chrome.i18n.getMessage('appName');
 const status = document.getElementById('status');
 
 document.title = `${APP_NAME} の設定`;
