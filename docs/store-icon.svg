@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Mailglass for Gmail - Chrome ウェブストアのアイコン (docs/store-icon.png の元)
+  Mailglass for Gmail のアイコン。docs/store-icon.png と icons/*.png (16・32・48・128px) はこの SVG から書き出す
 
   elecxzy・elecdex・elecxterm と同じ elec シリーズの配置:
   アプリの絵柄を載せたカード (右下にずらした影付き) に、
   シリーズの「E」バッジ (#0ea5e9 の円、白い縁、角の丸い 3 本の棒) を左下に重ねる。
 
   Mailglass の絵柄は、アクセントカラーのガラス風カードに白い封筒と、
-  メール一覧の行を表す 2 本の線。
+  メール一覧の行を表す 3 本の線。
 -->
 <svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg" role="img">
   <title>Mailglass for Gmail</title>
