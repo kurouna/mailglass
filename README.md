@@ -6,6 +6,8 @@
 
 Gmail の画面はそのまま使い、CSS と少しの JavaScript で上書きするだけなので、Gmail の機能はすべてそのまま使えます。
 
+**[Chrome ウェブストアで入手](https://chromewebstore.google.com/detail/boampgidndhkemhcoiapkgphkinddhfa)**
+
 ![3 ペインのカード型レイアウトと新着のポップアップ](docs/screenshot-main.png)
 
 ![Ctrl+K のコマンドパレット](docs/screenshot-palette.png)
@@ -36,6 +38,10 @@ Gmail の画面はそのまま使い、CSS と少しの JavaScript で上書き�
 - 拡張機能の画面 (設定画面、パレット、ポップアップ、通知) は、ブラウザの表示言語が日本語なら日本語、それ以外は英語で表示
 
 ## インストール
+
+ふつうは [Chrome ウェブストア](https://chromewebstore.google.com/detail/boampgidndhkemhcoiapkgphkinddhfa) から追加してください。更新も自動で届きます。
+
+### ソースから入れる場合
 
 1. このリポジトリをダウンロードするか、clone します。
 

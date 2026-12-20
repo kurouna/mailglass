@@ -6,6 +6,8 @@ A Chrome extension (Manifest V3) that gives the Gmail web app a modern, card-bas
 
 Gmail itself stays as it is. The extension only layers CSS and a little JavaScript on top, so every Gmail feature keeps working.
 
+**[Get it on the Chrome Web Store](https://chromewebstore.google.com/detail/boampgidndhkemhcoiapkgphkinddhfa)**
+
 ![Three-pane card layout with a new mail popup](docs/screenshot-main-en.png)
 
 ![Command palette opened with Ctrl+K](docs/screenshot-palette-en.png)
@@ -36,6 +38,10 @@ Gmail itself stays as it is. The extension only layers CSS and a little JavaScri
 - The extension's own interface (options page, palette, popups and notifications) follows your browser language: Japanese for Japanese, English for everything else
 
 ## Installation
+
+Most people should install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/boampgidndhkemhcoiapkgphkinddhfa). Updates arrive automatically.
+
+### From source
 
 1. Download or clone this repository.
 
