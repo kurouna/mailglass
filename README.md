@@ -82,6 +82,7 @@ Gmail の画面はそのまま使い、CSS と少しの JavaScript で上書き�
 | `options.html` / `options.js` | 設定画面 |
 | `defaults.js` | 設定の既定値 |
 | `_locales/` | 画面の文言と、ストアなどに表示する名前・概要 (日本語・英語) |
+| `tools/check-gmail.js` | 隠す設定などが今の Gmail に効いているかを確かめるスクリプト (拡張機能には含まない) |
 
 - 新着の確認は、ログイン済みのブラウザの Cookie で `https://mail.google.com/mail/u/N/feed/atom` を読むだけで、OAuth やパスワードは使いません。データを外部に送ることもありません。詳しくは[プライバシーポリシー](PRIVACY.md)を参照してください。
 - 権限は `alarms` (定期確認)、`notifications` (通知)、`storage` (設定)、`https://mail.google.com/*` のみです。
@@ -89,6 +90,7 @@ Gmail の画面はそのまま使い、CSS と少しの JavaScript で上書き�
 ## 注意
 
 - Gmail の画面のクラス名に依存しているため、Gmail 側の更新で見た目が一部崩れることがあります。
+  効かなくなった設定があるときは、Gmail を開いて DevTools のコンソールに `tools/check-gmail.js` の中身を貼り付けて実行すると、項目ごとに OK / NG を表示します。スレッドや作成画面の項目は、その画面を開いた状態で実行してください。
 - Gmail の画像テーマを使っている場合、背景画像はこの拡張機能の背景で置き換わります。
 - 一部の判定 (スターの有無、すっきり表示で隠す部品、返信ボタンなど) は Gmail の表示言語が日本語か英語のときに働きます。
 
