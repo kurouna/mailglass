@@ -135,7 +135,7 @@ Source code: https://github.com/kurouna/mailglass
 | 種類 | サイズ | 用意するもの |
 |---|---|---|
 | ストアのアイコン | 128×128 | `docs/store-icon.png` (`icons/128.png` と同じ。元は `docs/store-icon.svg`。elec シリーズ共通の「E」バッジ入り) |
-| スクリーンショット | 1280×800 または 640×400 (1〜5 枚) | 日本語 `docs/screenshot-main.png`、`docs/screenshot-palette.png`。英語 `docs/screenshot-main-en.png`、`docs/screenshot-palette-en.png` (どれも 1280×800) |
+| スクリーンショット | 1280×800 または 640×400 (1〜5 枚) | 日本語 `docs/screenshot-main.png`、`docs/screenshot-palette.png`、`docs/screenshot-reply.png`。英語 `docs/screenshot-main-en.png`、`docs/screenshot-palette-en.png`、`docs/screenshot-reply-en.png` (どれも 1280×800) |
 | プロモーション用タイル (小) | 440×280 | 日本語 `docs/promo/small-ja.png`、英語 `docs/promo/small-en.png` |
 | マーキー プロモーション タイル | 1400×560 | 日本語 `docs/promo/marquee-ja.png`、英語 `docs/promo/marquee-en.png` |
 

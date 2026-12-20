@@ -10,6 +10,8 @@ Gmail itself stays as it is. The extension only layers CSS and a little JavaScri
 
 ![Command palette opened with Ctrl+K](docs/screenshot-palette-en.png)
 
+![Replies open in a pop-out window instead of inline](docs/screenshot-reply-en.png)
+
 <sub>All mail and names in the screenshots are dummy data.</sub>
 
 ## Features
@@ -96,6 +98,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 
 ## Changelog
 
+- **1.1.3** (2026-12-20): Closing a reply window with × and then opening another message no longer pops the closed reply up again. Declutter also hides the Gemini box that appears after you start typing a reply.
 - **1.1.2** (2026-12-20): Reply pop-out no longer lags or stays inline while Gmail is busy loading. The Gemini prompt box is also hidden in inline replies. When the Gmail logo is hidden, the menu button and the search box line up with the side menu and the message list.
 - **1.1.1** (2026-12-20): Fixed "Hide the Gemini button in the header", which left the Gemini mark visible and did not work in English Gmail.
 - **1.1.0** (2026-12-20): English support. The options page, command palette, popups and notifications follow your browser language (Japanese or English; English for any other language).

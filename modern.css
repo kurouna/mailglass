@@ -1289,7 +1289,8 @@ html.gmx-clean .aeN .nM > .aAw + .yJ:has(.TO.nZ) {
 }
 
 /* ---------- すっきり表示: 作成画面とインラインの返信欄の「メールの内容を説明してください」(Gemini) の欄 ---------- */
-html.gmx-clean .LUPmie:has(:is([aria-label*='内容を説明'], [aria-label*='Describe'])) {
+/* 本文を入力すると「変更内容を記述します」に変わる */
+html.gmx-clean .LUPmie:has(:is([aria-label*='内容を説明'], [aria-label*='変更内容を記述'], [aria-label*='Describe'])) {
   display: none !important;
 }
 

@@ -229,7 +229,11 @@
       const target = e.target;
       if (e.button !== 0 || !(target instanceof Element)) return;
       const row = target.closest('tr.zA');
-      if (row && !target.closest('td.oZ-x3, td.apU, td.bq4, [role="checkbox"], [role="button"]')) startReplyIntent();
+      if (!row || target.closest('td.oZ-x3, td.apU, td.bq4, [role="checkbox"], [role="button"]')) return;
+      // いま開いているスレッドに残っている下書き (× で閉じてインラインに戻ったもの) は、
+      // 別のスレッドへ切り替える間も画面に残るので、ポップアウトしないよう印を付けておく
+      for (const btn of document.querySelectorAll('td.I5 .SB[role="button"]')) btn.dataset.gmxPopped = 'stale';
+      startReplyIntent();
     },
     true,
   );
