@@ -2,7 +2,7 @@
 
 Chrome ウェブストアのデベロッパー ダッシュボードに入力する内容です。説明文はストアでは書式なしのテキストとして表示されるので、コードブロックの中身をそのまま貼り付けてください。
 
-パッケージには日本語 (`_locales/ja`、既定) と英語 (`_locales/en`) の言語ファイルが入っています。そのためダッシュボードの「ストアの掲載情報」では言語を切り替えて、日本語と英語の説明文とスクリーンショットをそれぞれ入力できます。ストアでは、利用者のブラウザの言語に合わせてどちらかが表示されます。
+パッケージには英語 (`_locales/en`、既定) と日本語 (`_locales/ja`) の言語ファイルが入っています。そのためダッシュボードの「ストアの掲載情報」では言語を切り替えて、日本語と英語の説明文とスクリーンショットをそれぞれ入力できます。ストアでは、利用者のブラウザの言語に合わせてどちらかが表示されます。
 
 ## ストアの掲載情報
 
@@ -36,7 +36,7 @@ Give Gmail a modern, card-based look, with sender avatars, a command palette, re
 
 ### 言語
 
-既定の言語は日本語です (manifest.json の `default_locale`)。英語の掲載情報は、ダッシュボードの言語の切り替えで English を選んで入力します。
+既定の言語は英語です (manifest.json の `default_locale`)。日本語・英語以外のブラウザでも拡張機能の画面が英語で出るように、1.1.0 で日本語から英語に変えました。日本語の掲載情報は、ダッシュボードの言語の切り替えで日本語を選んで入力します。
 
 ### 説明 (日本語)
 
@@ -88,6 +88,7 @@ Ctrl+K (Mac は ⌘K) で、フォルダ、ラベル、メール検索をキー�
 
 ・Google Chrome 125 以降が必要です。
 ・Gmail の表示言語は日本語か英語を推奨します。
+・拡張機能の画面は日本語と英語に対応しています (ブラウザの表示言語に合わせて切り替わります)。
 ・Gmail の画面の作りに依存しているため、Gmail 側の更新で見た目が一部崩れることがあります。
 ・Gmail は Google LLC の商標です。この拡張機能は Google とは関係のない非公式のツールです。
 
@@ -122,7 +123,7 @@ The extension sends no information, including the content of your mail, to the d
 NOTES
 
 - Requires Google Chrome 125 or later.
-- Gmail displayed in Japanese or English is recommended. The extension's own interface is in Japanese.
+- Gmail displayed in Japanese or English is recommended. The extension's own interface follows your browser language (Japanese or English).
 - The styling depends on how the Gmail page is built, so a Gmail update may break parts of the look.
 - Gmail is a trademark of Google LLC. This is an unofficial extension and is not affiliated with Google.
 
@@ -134,7 +135,7 @@ Source code: https://github.com/kurouna/mailglass
 | 種類 | サイズ | 用意するもの |
 |---|---|---|
 | ストアのアイコン | 128×128 | `docs/store-icon.png` (`icons/128.png` と同じ。元は `docs/store-icon.svg`。elec シリーズ共通の「E」バッジ入り) |
-| スクリーンショット | 1280×800 または 640×400 (1〜5 枚) | `docs/screenshot-main.png`、`docs/screenshot-palette.png` (どちらも 1280×800) |
+| スクリーンショット | 1280×800 または 640×400 (1〜5 枚) | 日本語 `docs/screenshot-main.png`、`docs/screenshot-palette.png`。英語 `docs/screenshot-main-en.png`、`docs/screenshot-palette-en.png` (どれも 1280×800) |
 | プロモーション用タイル (小) | 440×280 | 日本語 `docs/promo/small-ja.png`、英語 `docs/promo/small-en.png` |
 | マーキー プロモーション タイル | 1400×560 | 日本語 `docs/promo/marquee-ja.png`、英語 `docs/promo/marquee-en.png` |
 

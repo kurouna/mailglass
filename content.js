@@ -17,6 +17,16 @@
   // 拡張機能を更新・再読み込みすると、このスクリプトは残ったまま chrome.* が使えなくなる
   const alive = () => !!chrome.runtime?.id;
 
+  // 画面の文言は言語ファイル (_locales) から読む。ブラウザの表示言語が日本語なら日本語、それ以外は英語。
+  // 拡張機能を再読み込みした後の古いスクリプトでは chrome.i18n が例外を投げるので、キー名で代用する
+  const t = (key, ...subs) => {
+    try {
+      return chrome.i18n.getMessage(key, subs) || key;
+    } catch {
+      return key;
+    }
+  };
+
   // ---------- 小さな道具 ----------
 
   function h(tag, props, ...children) {
@@ -191,10 +201,10 @@
     'keydown',
     (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-      const t = e.target;
-      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const target = e.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key === 'Enter' || e.key === ' ') {
-        if (isReplyTrigger(t)) startReplyIntent(); // フォーカスした返信ボタンをキーで押した場合
+        if (isReplyTrigger(target)) startReplyIntent(); // フォーカスした返信ボタンをキーで押した場合
       } else if (!e.shiftKey && ['r', 'a', 'f'].includes(e.key) && location.hash.includes('/')) {
         startReplyIntent(); // Gmail のショートカット (スレッド表示中のみ)
       }
@@ -207,10 +217,10 @@
   addEventListener(
     'mousedown',
     (e) => {
-      const t = e.target;
-      if (e.button !== 0 || !(t instanceof Element)) return;
-      const row = t.closest('tr.zA');
-      if (row && !t.closest('td.oZ-x3, td.apU, td.bq4, [role="checkbox"], [role="button"]')) startReplyIntent();
+      const target = e.target;
+      if (e.button !== 0 || !(target instanceof Element)) return;
+      const row = target.closest('tr.zA');
+      if (row && !target.closest('td.oZ-x3, td.apU, td.bq4, [role="checkbox"], [role="button"]')) startReplyIntent();
     },
     true,
   );
@@ -322,8 +332,8 @@
         id: 'gmx-hbtn',
         type: 'button',
         class: 'gmx-hbtn',
-        'aria-label': 'Mailglass for Gmail の設定',
-        title: 'Mailglass for Gmail の設定',
+        'aria-label': t('settingsTitle', t('appName')),
+        title: t('settingsTitle', t('appName')),
         onclick: () => alive() && chrome.runtime.sendMessage({ type: 'gmx-options' }),
       },
       icon('layout'),
@@ -413,8 +423,8 @@
       h(
         'div',
         { class: 'gmx-toast-body' },
-        h('div', { class: 'gmx-toast-from' }, h('b', null, entry.from || '新着メール'), '新着'),
-        h('div', { class: 'gmx-toast-title' }, entry.title || '(件名なし)'),
+        h('div', { class: 'gmx-toast-from' }, h('b', null, entry.from || t('newMail')), t('newBadge')),
+        h('div', { class: 'gmx-toast-title' }, entry.title || t('noSubject')),
         entry.summary ? h('div', { class: 'gmx-toast-summary' }, entry.summary) : null,
       ),
       h(
@@ -422,7 +432,7 @@
         {
           class: 'gmx-toast-close',
           type: 'button',
-          'aria-label': '閉じる',
+          'aria-label': t('close'),
           onclick: (e) => {
             e.stopPropagation();
             dismiss();
@@ -438,23 +448,24 @@
 
   // ---------- コマンドパレット ----------
 
+  // keys は表示名のほかに当てる検索語。表示の言語によらず、日本語と英語のどちらでも見つかるようにする
   const COMMANDS = [
-    { label: '新規メールを作成', icon: 'pen', keys: 'compose new 作成', run: compose },
-    { label: '受信トレイ', icon: 'inbox', keys: 'inbox', hash: '#inbox' },
-    { label: 'スター付き', icon: 'star', keys: 'starred', hash: '#starred' },
-    { label: 'スヌーズ中', icon: 'clock', keys: 'snoozed', hash: '#snoozed' },
-    { label: '送信済み', icon: 'send', keys: 'sent', hash: '#sent' },
-    { label: '下書き', icon: 'file', keys: 'drafts', hash: '#drafts' },
-    { label: 'すべてのメール', icon: 'mail', keys: 'all', hash: '#all' },
-    { label: '迷惑メール', icon: 'alert', keys: 'spam', hash: '#spam' },
-    { label: 'ゴミ箱', icon: 'trash', keys: 'trash', hash: '#trash' },
-    { label: '未読のメールだけ表示', icon: 'mail', keys: 'unread 未読', hash: '#search/is%3Aunread' },
-    { label: '添付ファイルのあるメール', icon: 'clip', keys: 'attachment 添付', hash: '#search/has%3Aattachment' },
-    { label: 'Gmail の設定', icon: 'sliders', keys: 'settings', hash: '#settings/general' },
+    { label: t('cmdCompose'), icon: 'pen', keys: 'compose new 作成 新規', run: compose },
+    { label: t('cmdInbox'), icon: 'inbox', keys: 'inbox 受信', hash: '#inbox' },
+    { label: t('cmdStarred'), icon: 'star', keys: 'starred スター', hash: '#starred' },
+    { label: t('cmdSnoozed'), icon: 'clock', keys: 'snoozed スヌーズ', hash: '#snoozed' },
+    { label: t('cmdSent'), icon: 'send', keys: 'sent 送信', hash: '#sent' },
+    { label: t('cmdDrafts'), icon: 'file', keys: 'drafts 下書き', hash: '#drafts' },
+    { label: t('cmdAll'), icon: 'mail', keys: 'all mail すべて', hash: '#all' },
+    { label: t('cmdSpam'), icon: 'alert', keys: 'spam 迷惑', hash: '#spam' },
+    { label: t('cmdTrash'), icon: 'trash', keys: 'trash bin ゴミ箱', hash: '#trash' },
+    { label: t('cmdUnread'), icon: 'mail', keys: 'unread 未読', hash: '#search/is%3Aunread' },
+    { label: t('cmdAttachments'), icon: 'clip', keys: 'attachment 添付', hash: '#search/has%3Aattachment' },
+    { label: t('cmdGmailSettings'), icon: 'sliders', keys: 'settings 設定', hash: '#settings/general' },
     {
-      label: '拡張機能の設定',
+      label: t('cmdExtSettings'),
       icon: 'sliders',
-      keys: 'options extension 拡張',
+      keys: 'options extension mailglass 拡張 設定',
       run: () => alive() && chrome.runtime.sendMessage({ type: 'gmx-options' }),
     },
   ];
@@ -474,7 +485,7 @@
       const label = a.textContent.trim();
       if (!label || seen.has(hash)) continue;
       seen.add(hash);
-      list.push({ label, icon: 'tag', keys: '', hash, hint: 'ラベル' });
+      list.push({ label, icon: 'tag', keys: '', hash, hint: t('hintLabel') });
     }
     return list;
   }
@@ -504,8 +515,8 @@
       'aria-expanded': 'true',
       'aria-controls': 'gmx-palette-list',
       'aria-autocomplete': 'list',
-      placeholder: '移動先やメールを検索…',
-      'aria-label': 'コマンドパレット',
+      placeholder: t('palettePlaceholder'),
+      'aria-label': t('paletteLabel'),
       spellcheck: 'false',
     });
 
@@ -532,7 +543,7 @@
       items = all.filter((c) => !q || `${c.label} ${c.keys}`.toLowerCase().includes(q));
       if (q) {
         items.push({
-          label: `「${input.value.trim()}」をメールから検索`,
+          label: t('paletteSearchMail', input.value.trim()),
           icon: 'search',
           hash: `#search/${encodeURIComponent(input.value.trim())}`,
           hint: 'Enter',
@@ -555,7 +566,7 @@
           ),
         ),
       );
-      if (!items.length) list.append(h('div', { class: 'gmx-empty' }, '一致する項目がありません'));
+      if (!items.length) list.append(h('div', { class: 'gmx-empty' }, t('paletteEmpty')));
       select(0);
     };
 
@@ -577,10 +588,10 @@
       { class: 'gmx-overlay', onmousedown: (e) => e.target === overlay && closePalette() },
       h(
         'div',
-        { class: 'gmx-palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'コマンドパレット' },
+        { class: 'gmx-palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('paletteLabel') },
         h('div', { class: 'gmx-palette-head' }, icon('search'), input),
         list,
-        h('div', { class: 'gmx-palette-foot' }, key('↑↓', '移動'), key('Enter', '決定'), key('Esc', '閉じる')),
+        h('div', { class: 'gmx-palette-foot' }, key('↑↓', t('keyMove')), key('Enter', t('keySelect')), key('Esc', t('close'))),
       ),
     );
     // Gmail のキーボードショートカットに入力が流れないようにする

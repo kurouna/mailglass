@@ -6,5 +6,256 @@
   "appDescription": {
     "message": "Give Gmail a modern, card-based look, with sender avatars, a command palette, reply popups and new mail notifications.",
     "description": "Extension summary (up to 132 characters)"
+  },
+  "htmlLang": {
+    "message": "en"
+  },
+  "settingsTitle": {
+    "message": "$APP$ settings",
+    "placeholders": {
+      "app": {
+        "content": "$1"
+      }
+    }
+  },
+  "newMail": {
+    "message": "New mail"
+  },
+  "newBadge": {
+    "message": "New"
+  },
+  "noSubject": {
+    "message": "(no subject)"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "cmdCompose": {
+    "message": "Compose new mail"
+  },
+  "cmdInbox": {
+    "message": "Inbox"
+  },
+  "cmdStarred": {
+    "message": "Starred"
+  },
+  "cmdSnoozed": {
+    "message": "Snoozed"
+  },
+  "cmdSent": {
+    "message": "Sent"
+  },
+  "cmdDrafts": {
+    "message": "Drafts"
+  },
+  "cmdAll": {
+    "message": "All mail"
+  },
+  "cmdSpam": {
+    "message": "Spam"
+  },
+  "cmdTrash": {
+    "message": "Trash"
+  },
+  "cmdUnread": {
+    "message": "Show unread mail only"
+  },
+  "cmdAttachments": {
+    "message": "Mail with attachments"
+  },
+  "cmdGmailSettings": {
+    "message": "Gmail settings"
+  },
+  "cmdExtSettings": {
+    "message": "Extension settings"
+  },
+  "hintLabel": {
+    "message": "Label"
+  },
+  "palettePlaceholder": {
+    "message": "Search folders, labels and mail…"
+  },
+  "paletteLabel": {
+    "message": "Command palette"
+  },
+  "paletteSearchMail": {
+    "message": "Search mail for “$QUERY$”",
+    "placeholders": {
+      "query": {
+        "content": "$1"
+      }
+    }
+  },
+  "paletteEmpty": {
+    "message": "No matches"
+  },
+  "keyMove": {
+    "message": "Move"
+  },
+  "keySelect": {
+    "message": "Select"
+  },
+  "errNotSignedIn": {
+    "message": "Not signed in"
+  },
+  "moreNewMail": {
+    "message": "New messages not shown: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionTitleError": {
+    "message": "$APP$: check failed ($ERROR$)",
+    "placeholders": {
+      "app": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
+  },
+  "actionTitleUnread": {
+    "message": "$APP$: $COUNT$ unread",
+    "placeholders": {
+      "app": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "testTitle": {
+    "message": "This is a test notification"
+  },
+  "testSummary": {
+    "message": "While Gmail is open, new mail appears like this."
+  },
+  "testMessage": {
+    "message": "This is a test notification. New mail will appear like this."
+  },
+  "statusError": {
+    "message": "$TIME$ Check failed: $ERROR$ (make sure you are signed in to Gmail)",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusOk": {
+    "message": "$TIME$ Checked: $COUNT$ unread",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusTestSent": {
+    "message": "Test notification sent (a popup also appears in open Gmail tabs)"
+  },
+  "statusChecking": {
+    "message": "Checking…"
+  },
+  "statusNoResponse": {
+    "message": "No response. Please reload the extension."
+  },
+  "optAppearance": {
+    "message": "Appearance"
+  },
+  "optUiEnabled": {
+    "message": "Enable the new look"
+  },
+  "optUiEnabledHint": {
+    "message": "Follows Gmail’s light or dark theme automatically"
+  },
+  "optAccent": {
+    "message": "Accent color"
+  },
+  "optAvatars": {
+    "message": "Show sender avatars"
+  },
+  "optAvatarsHint": {
+    "message": "Hover over a row to turn the avatar into a checkbox"
+  },
+  "optDeclutter": {
+    "message": "Declutter"
+  },
+  "optDeclutterHint": {
+    "message": "Hides the side panel on the right, storage and terms, the Support button, the Gemini bar in the compose window, the “Inbox” label on every row, unread counts outside the inbox and importance markers in the split-view list. The label list opens and closes from its heading, and action buttons appear only on hover"
+  },
+  "optMotion": {
+    "message": "Animations"
+  },
+  "optMotionHint": {
+    "message": "Slides the folder and message highlight smoothly and fades in lists and messages (off when your OS is set to reduce motion)"
+  },
+  "optHideLogo": {
+    "message": "Hide the Gmail logo in the header"
+  },
+  "optHideApps": {
+    "message": "Hide Google apps (the nine dots) in the header"
+  },
+  "optHideGemini": {
+    "message": "Hide the Gemini button in the header"
+  },
+  "optPalette": {
+    "message": "Use the command palette"
+  },
+  "optPaletteHint": {
+    "message": "searches folders, labels and mail"
+  },
+  "optReply": {
+    "message": "Replies"
+  },
+  "optPopoutReply": {
+    "message": "Open replies and forwards in a popup"
+  },
+  "optPopoutReplyHint": {
+    "message": "When off, you write in Gmail’s usual inline box below the thread"
+  },
+  "optNotify": {
+    "message": "New mail notifications"
+  },
+  "optNotifyEnabled": {
+    "message": "Check for new mail"
+  },
+  "optNotifyEnabledHint": {
+    "message": "Shows the unread count on the toolbar icon and notifies you of new mail"
+  },
+  "optToasts": {
+    "message": "Show popups inside Gmail"
+  },
+  "optToastsHint": {
+    "message": "Shown instead of desktop notifications while you are looking at Gmail"
+  },
+  "optInterval": {
+    "message": "Check interval (minutes)"
+  },
+  "optSticky": {
+    "message": "Keep desktop notifications until dismissed"
+  },
+  "optAccounts": {
+    "message": "Account numbers"
+  },
+  "optAccountsHint": {
+    "message": "The N in /mail/u/N/ in the URL. Separate several with commas (e.g. 0,1)"
+  },
+  "optTest": {
+    "message": "Test notification"
+  },
+  "optCheckNow": {
+    "message": "Check now"
+  },
+  "optNote": {
+    "message": "For a three-pane layout, open Gmail’s gear menu → “Reading pane” → “Right of inbox”. Row height is under the gear menu → “Density”."
   }
 }

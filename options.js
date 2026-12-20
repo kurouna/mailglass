@@ -1,9 +1,13 @@
 // 設定画面。変更は即座に chrome.storage.sync へ保存する。
 // manifest の name は言語ファイル (_locales) を指しているので、表示名は i18n から読む
 const APP_NAME = chrome.i18n.getMessage('appName');
+const t = (key, ...subs) => chrome.i18n.getMessage(key, subs) || key;
 const status = document.getElementById('status');
 
-document.title = `${APP_NAME} の設定`;
+// 文言は言語ファイルから入れる (ブラウザの表示言語が日本語なら日本語、それ以外は英語)
+document.documentElement.lang = t('htmlLang');
+for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+document.title = t('settingsTitle', APP_NAME);
 document.getElementById('appName').textContent = APP_NAME;
 if (/Mac|iPhone|iPad/.test(navigator.platform)) {
   for (const el of document.querySelectorAll('.kbd')) el.textContent = '⌘K';
@@ -37,8 +41,8 @@ function showLastCheck({ lastCheck, lastError, lastCount }) {
   if (!lastCheck) return;
   const time = new Date(lastCheck).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   status.textContent = lastError
-    ? `${time} 取得失敗: ${lastError} (Gmail にログインしているか確認してください)`
-    : `${time} 確認済み・未読 ${lastCount ?? 0} 件`;
+    ? t('statusError', time, lastError)
+    : t('statusOk', time, String(lastCount ?? 0));
 }
 
 chrome.storage.local.get(['lastCheck', 'lastError', 'lastCount'], showLastCheck);
@@ -49,13 +53,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 document.getElementById('test').addEventListener('click', () => {
   chrome.runtime.sendMessage({ type: 'gmx-test' }, () => {
-    status.textContent = 'テスト通知を送りました (Gmail のタブにもポップアップが出ます)';
+    status.textContent = t('statusTestSent');
   });
 });
 
 document.getElementById('check').addEventListener('click', () => {
-  status.textContent = '確認中…';
+  status.textContent = t('statusChecking');
   chrome.runtime.sendMessage({ type: 'gmx-check' }, (res) => {
-    if (!res) status.textContent = '応答がありません。拡張機能を再読み込みしてください';
+    if (!res) status.textContent = t('statusNoResponse');
   });
 });

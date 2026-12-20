@@ -6,5 +6,256 @@
   "appDescription": {
     "message": "Gmail の見た目を今風に整え、新着メールをデスクトップ通知します。",
     "description": "拡張機能の概要 (132 文字以内)"
+  },
+  "htmlLang": {
+    "message": "ja"
+  },
+  "settingsTitle": {
+    "message": "$APP$ の設定",
+    "placeholders": {
+      "app": {
+        "content": "$1"
+      }
+    }
+  },
+  "newMail": {
+    "message": "新着メール"
+  },
+  "newBadge": {
+    "message": "新着"
+  },
+  "noSubject": {
+    "message": "(件名なし)"
+  },
+  "close": {
+    "message": "閉じる"
+  },
+  "cmdCompose": {
+    "message": "新規メールを作成"
+  },
+  "cmdInbox": {
+    "message": "受信トレイ"
+  },
+  "cmdStarred": {
+    "message": "スター付き"
+  },
+  "cmdSnoozed": {
+    "message": "スヌーズ中"
+  },
+  "cmdSent": {
+    "message": "送信済み"
+  },
+  "cmdDrafts": {
+    "message": "下書き"
+  },
+  "cmdAll": {
+    "message": "すべてのメール"
+  },
+  "cmdSpam": {
+    "message": "迷惑メール"
+  },
+  "cmdTrash": {
+    "message": "ゴミ箱"
+  },
+  "cmdUnread": {
+    "message": "未読のメールだけ表示"
+  },
+  "cmdAttachments": {
+    "message": "添付ファイルのあるメール"
+  },
+  "cmdGmailSettings": {
+    "message": "Gmail の設定"
+  },
+  "cmdExtSettings": {
+    "message": "拡張機能の設定"
+  },
+  "hintLabel": {
+    "message": "ラベル"
+  },
+  "palettePlaceholder": {
+    "message": "移動先やメールを検索…"
+  },
+  "paletteLabel": {
+    "message": "コマンドパレット"
+  },
+  "paletteSearchMail": {
+    "message": "「$QUERY$」をメールから検索",
+    "placeholders": {
+      "query": {
+        "content": "$1"
+      }
+    }
+  },
+  "paletteEmpty": {
+    "message": "一致する項目がありません"
+  },
+  "keyMove": {
+    "message": "移動"
+  },
+  "keySelect": {
+    "message": "決定"
+  },
+  "errNotSignedIn": {
+    "message": "ログインしていません"
+  },
+  "moreNewMail": {
+    "message": "ほかに $COUNT$ 件の新着があります",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionTitleError": {
+    "message": "$APP$: 取得失敗 ($ERROR$)",
+    "placeholders": {
+      "app": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
+  },
+  "actionTitleUnread": {
+    "message": "$APP$: 未読 $COUNT$ 件",
+    "placeholders": {
+      "app": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "testTitle": {
+    "message": "テスト通知です"
+  },
+  "testSummary": {
+    "message": "Gmail を開いている間は、新着メールがこのように表示されます。"
+  },
+  "testMessage": {
+    "message": "テスト通知です。新着メールはこのように表示されます。"
+  },
+  "statusError": {
+    "message": "$TIME$ 取得失敗: $ERROR$ (Gmail にログインしているか確認してください)",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusOk": {
+    "message": "$TIME$ 確認済み・未読 $COUNT$ 件",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusTestSent": {
+    "message": "テスト通知を送りました (Gmail のタブにもポップアップが出ます)"
+  },
+  "statusChecking": {
+    "message": "確認中…"
+  },
+  "statusNoResponse": {
+    "message": "応答がありません。拡張機能を再読み込みしてください"
+  },
+  "optAppearance": {
+    "message": "見た目"
+  },
+  "optUiEnabled": {
+    "message": "見た目の変更を有効にする"
+  },
+  "optUiEnabledHint": {
+    "message": "Gmail のライト / ダークテーマに自動で合わせます"
+  },
+  "optAccent": {
+    "message": "アクセントカラー"
+  },
+  "optAvatars": {
+    "message": "差出人アバターを表示する"
+  },
+  "optAvatarsHint": {
+    "message": "行にカーソルを乗せるとチェックボックスに切り替わります"
+  },
+  "optDeclutter": {
+    "message": "すっきり表示"
+  },
+  "optDeclutterHint": {
+    "message": "右端のサイドパネル、容量・利用規約、サポートボタン、作成画面の Gemini 欄、全行の「受信トレイ」ラベル、受信トレイ以外の未読数、分割表示の一覧の重要マークを隠します。ラベル一覧は見出しのクリックで開閉し、操作ボタンはカーソルを乗せたときだけ表示します"
+  },
+  "optMotion": {
+    "message": "アニメーション"
+  },
+  "optMotionHint": {
+    "message": "フォルダやメールの選択表示を滑らかに動かし、一覧や本文をふわっと表示します (OS で視差効果を減らしている場合は動きません)"
+  },
+  "optHideLogo": {
+    "message": "ヘッダーの Gmail ロゴを隠す"
+  },
+  "optHideApps": {
+    "message": "ヘッダーの Google アプリ (9 つの点) を隠す"
+  },
+  "optHideGemini": {
+    "message": "ヘッダーの Gemini ボタンを隠す"
+  },
+  "optPalette": {
+    "message": "コマンドパレットを使う"
+  },
+  "optPaletteHint": {
+    "message": "で移動先やラベル、メールを検索できます"
+  },
+  "optReply": {
+    "message": "返信"
+  },
+  "optPopoutReply": {
+    "message": "返信・転送をポップアップで開く"
+  },
+  "optPopoutReplyHint": {
+    "message": "オフにすると Gmail 標準どおり、スレッドの下のインライン入力欄で書きます"
+  },
+  "optNotify": {
+    "message": "新着通知"
+  },
+  "optNotifyEnabled": {
+    "message": "新着メールを確認する"
+  },
+  "optNotifyEnabledHint": {
+    "message": "未読数をツールバーのアイコンに表示し、新着を通知します"
+  },
+  "optToasts": {
+    "message": "Gmail の画面内にポップアップを出す"
+  },
+  "optToastsHint": {
+    "message": "Gmail を見ている間は、デスクトップ通知の代わりに表示します"
+  },
+  "optInterval": {
+    "message": "確認の間隔 (分)"
+  },
+  "optSticky": {
+    "message": "デスクトップ通知を閉じるまで表示し続ける"
+  },
+  "optAccounts": {
+    "message": "アカウント番号"
+  },
+  "optAccountsHint": {
+    "message": "URL の /mail/u/N/ の N。複数ならカンマ区切り (例: 0,1)"
+  },
+  "optTest": {
+    "message": "テスト通知"
+  },
+  "optCheckNow": {
+    "message": "今すぐ確認"
+  },
+  "optNote": {
+    "message": "3 ペイン表示にするには、Gmail の歯車 → 「閲覧ウィンドウ」 → 「受信トレイの右」を選んでください。行の高さは Gmail の歯車 → 「表示間隔」で変えられます。"
   }
 }

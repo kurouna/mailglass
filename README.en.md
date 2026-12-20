@@ -6,9 +6,9 @@ A Chrome extension (Manifest V3) that gives the Gmail web app a modern, card-bas
 
 Gmail itself stays as it is. The extension only layers CSS and a little JavaScript on top, so every Gmail feature keeps working.
 
-![Three-pane card layout with a new mail popup](docs/screenshot-main.png)
+![Three-pane card layout with a new mail popup](docs/screenshot-main-en.png)
 
-![Command palette opened with Ctrl+K](docs/screenshot-palette.png)
+![Command palette opened with Ctrl+K](docs/screenshot-palette-en.png)
 
 <sub>All mail and names in the screenshots are dummy data.</sub>
 
@@ -31,7 +31,7 @@ Gmail itself stays as it is. The extension only layers CSS and a little JavaScri
 
 - Google Chrome 125 or later (the CSS uses anchor positioning)
 - Gmail displayed in Japanese or English is recommended
-- The extension's own interface (options page, palette, popups) is in Japanese
+- The extension's own interface (options page, palette, popups and notifications) follows your browser language: Japanese for Japanese, English for everything else
 
 ## Installation
 
@@ -81,7 +81,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 | `background.js` | New mail checks (Gmail's Atom feed) and notifications |
 | `options.html` / `options.js` | Options page |
 | `defaults.js` | Default settings |
-| `_locales/` | Name and summary shown in the store and elsewhere (Japanese and English) |
+| `_locales/` | Interface text, plus the name and summary shown in the store and elsewhere (Japanese and English) |
 
 - New mail is read from `https://mail.google.com/mail/u/N/feed/atom` with the browser's existing sign-in cookies. No OAuth, no passwords, and no data is sent anywhere else. See the [privacy policy](PRIVACY.md) for details.
 - Permissions: `alarms` (periodic checks), `notifications`, `storage` (settings) and `https://mail.google.com/*` only.
@@ -94,6 +94,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 
 ## Changelog
 
+- **1.1.0** (2026-12-20): English support. The options page, command palette, popups and notifications follow your browser language (Japanese or English; English for any other language).
 - **1.0.2** (2026-12-20): New icon with the "E" badge shared by the elec series.
 - **1.0.1** (2026-12-20): Added locale files so the Chrome Web Store shows the name and summary in Japanese and English.
 - **1.0.0** (2026-12-20): First stable release under the name "Mailglass for Gmail".

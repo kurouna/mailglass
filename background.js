@@ -3,6 +3,7 @@ importScripts('defaults.js');
 
 // manifest の name は言語ファイル (_locales) を指しているので、表示名は i18n から読む
 const APP_NAME = chrome.i18n.getMessage('appName');
+const t = (key, ...subs) => chrome.i18n.getMessage(key, subs) || key;
 const ALARM = 'gmx-check';
 const MAX_SEEN = 300; // 通知済みとして覚えておく ID の数 (フィードは最大 20 件)
 const MAX_NOTIFY = 5; // 一度に出す通知の上限。超えた分は 1 件にまとめる
@@ -75,11 +76,11 @@ async function fetchFeed(account) {
     credentials: 'include',
     cache: 'no-store',
   });
-  if (res.status === 401) throw new Error('ログインしていません');
+  if (res.status === 401) throw new Error(t('errNotSignedIn'));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const xml = await res.text();
   // 未ログインだとログインページの HTML が返る
-  if (!xml.includes('<feed')) throw new Error('ログインしていません');
+  if (!xml.includes('<feed')) throw new Error(t('errNotSignedIn'));
   return parseFeed(xml);
 }
 
@@ -126,14 +127,14 @@ async function checkAccount(account, settings) {
       for (const e of top) {
         notify(
           `gmx|${account}|${e.messageId}|${Date.now()}`,
-          { title: e.from || '新着メール', message: e.title || '(件名なし)', contextMessage: e.summary.slice(0, 120) },
+          { title: e.from || t('newMail'), message: e.title || t('noSubject'), contextMessage: e.summary.slice(0, 120) },
           settings,
         );
       }
       if (fresh.length > top.length) {
         notify(
           `gmx|${account}||${Date.now()}`,
-          { title: '新着メール', message: `ほかに ${fresh.length - top.length} 件の新着があります` },
+          { title: t('newMail'), message: t('moreNewMail', String(fresh.length - top.length)) },
           settings,
         );
       }
@@ -168,7 +169,7 @@ async function runCheck(force) {
   const error = errors.join(', ');
   await chrome.action.setBadgeBackgroundColor({ color: error ? '#b91c1c' : s.accent });
   await chrome.action.setBadgeText({ text: error ? '!' : total > 99 ? '99+' : total ? String(total) : '' });
-  await chrome.action.setTitle({ title: error ? `${APP_NAME}: 取得失敗 (${error})` : `${APP_NAME}: 未読 ${total} 件` });
+  await chrome.action.setTitle({ title: error ? t('actionTitleError', APP_NAME, error) : t('actionTitleUnread', APP_NAME, String(total)) });
   await chrome.storage.local.set({ lastCheck: Date.now(), lastError: error, lastCount: total });
   return { ok: !error, count: total, error };
 }
@@ -235,13 +236,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
             {
               from: APP_NAME,
               email: 'test@example.com',
-              title: 'テスト通知です',
-              summary: 'Gmail を開いている間は、新着メールがこのように表示されます。',
+              title: t('testTitle'),
+              summary: t('testSummary'),
               messageId: '',
             },
           ],
         });
-        notify(`gmx|test||${Date.now()}`, { title: APP_NAME, message: 'テスト通知です。新着メールはこのように表示されます。' }, s);
+        notify(`gmx|test||${Date.now()}`, { title: APP_NAME, message: t('testMessage') }, s);
         sendResponse({ ok: true });
       });
       return true;
