@@ -1303,7 +1303,10 @@ html.gmx-hide-apps header :is(a[aria-label='Google アプリ'], a[aria-label='Go
   display: none !important;
 }
 
-html.gmx-hide-gemini header button[aria-label^='Gemini'] {
+/* ✦ のマークはボタンの隣の要素で描かれるので、ボタンを囲む要素ごと隠す。
+ * 名前は言語で変わる (「Gemini に相談」「Ask Gemini」) ので、Gemini を含むかで探す */
+html.gmx-hide-gemini header button[aria-label*='Gemini'],
+html.gmx-hide-gemini header div:has(> span > button[aria-label*='Gemini']) {
   display: none !important;
 }
 
