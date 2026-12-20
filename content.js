@@ -1,0 +1,649 @@
+// Gmail のページ内で動く部分。
+//  - 設定と Gmail のテーマ (ライト/ダーク) に応じて <html> にクラスを付ける (見た目は modern.css)
+//  - 一覧の行に差出人アバター用の属性を付ける
+//  - 新着メールのトーストを表示する
+//  - Ctrl+K (Mac は ⌘K) のコマンドパレットを提供する
+//  - 返信・転送の入力欄をインラインではなくポップアップで開く
+// Gmail は Trusted Types を強制しているため innerHTML は使わず、DOM API だけで組み立てる。
+(() => {
+  if (document.contentType !== 'text/html') return;
+
+  const root = document.documentElement;
+  const SVG = 'http://www.w3.org/2000/svg';
+  const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+  const account = (location.pathname.match(/\/mail\/u\/(\d+)/) || [])[1] || '0';
+  let settings = { ...GMX_DEFAULTS };
+
+  // 拡張機能を更新・再読み込みすると、このスクリプトは残ったまま chrome.* が使えなくなる
+  const alive = () => !!chrome.runtime?.id;
+
+  // ---------- 小さな道具 ----------
+
+  function h(tag, props, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === 'class') el.className = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v);
+    }
+    for (const c of children) if (c != null) el.append(c);
+    return el;
+  }
+
+  const ICONS = {
+    inbox:
+      'M22 12h-6l-2 3h-4l-2-3H2 M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z',
+    star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
+    clock: 'M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
+    send: 'M22 2 11 13 M22 2l-7 20-4-9-9-4 20-7z',
+    file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6',
+    mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M22 6l-10 7L2 6',
+    alert:
+      'M12 9v4 M12 17h.01 M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z',
+    trash: 'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+    tag: 'M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z M7 7h.01',
+    pen: 'M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z',
+    search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35',
+    clip: 'M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48',
+    sliders: 'M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6',
+    close: 'M18 6 6 18 M6 6l12 12',
+    layout: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18 M9 9h12',
+  };
+
+  function icon(name) {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'gmx-icon');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', ICONS[name] || ICONS.mail);
+    svg.append(path);
+    return svg;
+  }
+
+  // 差出人ごとに決まる頭文字と色相
+  function identity(name, email) {
+    const label = (name || email || '?').trim().replace(/^[\s"'“「『【(\[]+/, '');
+    let hash = 0;
+    for (const c of email || label) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+    return { initial: [...label][0] || '?', hue: String(hash % 360) };
+  }
+
+  // ---------- 設定の反映 ----------
+
+  // OS の「視差効果を減らす」のときは、設定に関係なく動きの演出を付けない
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function apply(s) {
+    settings = s;
+    root.classList.toggle('gmx-on', !!s.uiEnabled);
+    root.classList.toggle('gmx-avatars', !!s.uiEnabled && !!s.avatars);
+    root.classList.toggle('gmx-palette-on', !!s.uiEnabled && !!s.palette);
+    root.classList.toggle('gmx-clean', !!s.uiEnabled && !!s.declutter);
+    root.classList.toggle('gmx-motion', !!s.uiEnabled && !!s.motion && !reduceMotion.matches);
+    root.classList.toggle('gmx-hide-logo', !!s.uiEnabled && !!s.hideLogo);
+    root.classList.toggle('gmx-hide-apps', !!s.uiEnabled && !!s.hideApps);
+    root.classList.toggle('gmx-hide-gemini', !!s.uiEnabled && !!s.hideGemini);
+    const accent = /^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent : GMX_DEFAULTS.accent;
+    root.style.setProperty('--gmx-accent', accent);
+    // 明るいアクセントカラーでもボタンの文字が読めるよう、白か黒かを選ぶ
+    const light = luminance(accent) > 0.45;
+    root.style.setProperty('--gmx-on-accent', light ? '#111318' : '#fff');
+    root.style.setProperty('--gmx-on-accent-invert', light ? '0' : '1');
+    scan();
+  }
+
+  // 相対輝度 (WCAG の式)
+  function luminance(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  // ---------- テーマ (Gmail のテーマに合わせる) ----------
+  // Gmail はテーマに合わせてヘッダーの文字色を変える (ライトは黒系、ダークや暗い画像テーマは白系)。
+  // body の色は変わらず、背景はこちらで上書きしているので、ヘッダーの文字色の明るさで判定する。
+  // 起動直後のちらつきを避けるため、前回の結果を覚えておいて先に当てる。
+
+  let dark = null;
+
+  function setDark(value) {
+    if (value === dark) return;
+    dark = value;
+    root.classList.toggle('gmx-dark', value);
+  }
+
+  function detectTheme() {
+    const header = document.querySelector('header[role="banner"]');
+    if (!header) return;
+    const [r, g, b] = (getComputedStyle(header).color.match(/[\d.]+/g) || []).map(Number);
+    if (r == null) return;
+    const value = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6;
+    if (value !== dark && alive()) chrome.storage.local.set({ gmxDark: value });
+    setDark(value);
+  }
+
+  // ---------- 一覧のアバター ----------
+
+  function scanRows() {
+    if (!settings.uiEnabled || !settings.avatars) return;
+    for (const row of document.querySelectorAll('tr.zA')) {
+      const who = row.querySelector('.yW [email]');
+      const cell = row.querySelector('td.oZ-x3');
+      if (!who || !cell) continue;
+      const { initial, hue } = identity(who.getAttribute('name'), who.getAttribute('email'));
+      // 値が同じなら書き込まない (自分の変更で MutationObserver を回し続けないため)
+      if (cell.dataset.gmxI !== initial) cell.dataset.gmxI = initial;
+      if (cell.style.getPropertyValue('--gmx-h') !== hue) cell.style.setProperty('--gmx-h', hue);
+    }
+  }
+
+  // ---------- 返信を自動でポップアップにする ----------
+  // Gmail のポップアップ返信は、インラインの入力欄 (td.I5) を作ってから「返信をポップアウト」(.SB)
+  // で移す仕組みなので、インライン欄を作らずに済ませることはできない。そこで:
+  //  1. 返信・全員に返信・転送の操作 (クリックかショートカット r / a / f) を capture で先に検知し、
+  //     <html> に gmx-popping を付けて、その間に出るインライン欄を CSS で見えなくする
+  //  2. その直後に出たインライン欄だけをポップアウトする
+  //  3. 保存済みの返信の下書きがあるスレッドを開いたときも、Gmail はインライン欄で出すので同じく移す。
+  //     「スレッドを開いた」ことは、件名 (h2.hP) の描き直しと一覧の行のクリックで知る
+  //     (分割表示では URL が変わらないため)。
+  // 作成ウィンドウを × (保存して閉じる) で閉じると、下書きがインライン欄としてスレッドに戻るが、
+  // そのときは返信の操作もスレッドの切り替えもしていないのでポップアウトしない (閉じてもすぐ開き直さない)。
+
+  const INTENT_MS = 3000;
+  const REPLY_LABEL = /^(返信|全員に返信|転送|Reply|Reply all|Forward)(?=$|[\s(‪])/;
+  let replyIntentUntil = 0;
+  let intentTimer = 0;
+
+  function startReplyIntent() {
+    if (!settings.popoutReply) return;
+    replyIntentUntil = Date.now() + INTENT_MS;
+    root.classList.add('gmx-popping');
+    clearTimeout(intentTimer);
+    intentTimer = setTimeout(endReplyIntent, INTENT_MS);
+    // 入力欄が出たらすぐに移したいので、MutationObserver の間引きを待たずに何度か見る
+    for (const ms of [0, 60, 150, 300]) setTimeout(popoutReplies, ms);
+  }
+
+  function endReplyIntent() {
+    replyIntentUntil = 0;
+    clearTimeout(intentTimer);
+    root.classList.remove('gmx-popping');
+  }
+
+  function isReplyTrigger(target) {
+    const el = target instanceof Element && target.closest('[role="button"], [role="menuitem"], [role="link"], button, .ams');
+    if (!el || el.closest('[role="dialog"], td.I5')) return false; // 作成欄の中のボタン (返信の種類など) は除く
+    const label = (el.getAttribute('aria-label') || el.getAttribute('data-tooltip') || el.textContent || '').trim();
+    return REPLY_LABEL.test(label);
+  }
+
+  addEventListener(
+    'mousedown',
+    (e) => {
+      if (e.button === 0 && isReplyTrigger(e.target)) startReplyIntent();
+    },
+    true,
+  );
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const t = e.target;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (isReplyTrigger(t)) startReplyIntent(); // フォーカスした返信ボタンをキーで押した場合
+      } else if (!e.shiftKey && ['r', 'a', 'f'].includes(e.key) && location.hash.includes('/')) {
+        startReplyIntent(); // Gmail のショートカット (スレッド表示中のみ)
+      }
+    },
+    true,
+  );
+
+  // 一覧の行をクリックしてスレッドを開くとき (チェックボックス・スター・行の操作ボタンは除く)。
+  // スレッドの ID の変化を待つより早く、下書きのインライン欄を隠し始められる
+  addEventListener(
+    'mousedown',
+    (e) => {
+      const t = e.target;
+      if (e.button !== 0 || !(t instanceof Element)) return;
+      const row = t.closest('tr.zA');
+      if (row && !t.closest('td.oZ-x3, td.apU, td.bq4, [role="checkbox"], [role="button"]')) startReplyIntent();
+    },
+    true,
+  );
+
+  // スレッドの件名 (h2.hP) が描き直されたら、スレッドを開いた (開き直した) とみなす。
+  // ID ではなく要素で見るのは、同じスレッドを一覧から開き直したときや、読み込みが遅くて
+  // 行のクリックから 3 秒以上かかったときも拾うため。× で閉じただけでは件名は描き直されない。
+  let shownThread = null;
+
+  function watchThread() {
+    const h2 = [...document.querySelectorAll('h2.hP')].find((el) => el.offsetParent) || null;
+    if (h2 === shownThread) return;
+    shownThread = h2;
+    if (h2) startReplyIntent(); // 保存済みの下書きがあればポップアップへ
+  }
+
+  function popoutReplies() {
+    if (!settings.popoutReply || Date.now() > replyIntentUntil) return;
+    for (const btn of document.querySelectorAll('td.I5 .SB[role="button"]')) {
+      // 隠れている複製や、処理中のボタンは押さない
+      if (!btn.offsetWidth || btn.dataset.gmxPopped || btn.closest('[role="dialog"]')) continue;
+      btn.dataset.gmxPopped = '1';
+      tryPopout(btn, 0);
+    }
+  }
+
+  // 入力欄が出た直後はボタンがまだ反応しないことがあるので、少し間をおいて数回まで押し直す。
+  // それでもインラインのままなら諦めて、隠していたインライン欄を見せる。
+  function tryPopout(btn, attempt) {
+    // ポップアップに移った (ボタンが消えた、または作成ウィンドウ側に移った)
+    if (!btn.isConnected || !btn.offsetWidth || btn.closest('[role="dialog"]')) return endReplyIntent();
+    if (attempt >= 4) return endReplyIntent();
+    press(btn);
+    setTimeout(() => tryPopout(btn, attempt + 1), 120 * (attempt + 1));
+  }
+
+  // Gmail のボタンは mousedown / mouseup に反応するので、click() だけでなく一連のマウス操作を送る
+  function press(el) {
+    for (const type of ['mousedown', 'mouseup', 'click']) {
+      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0 }));
+    }
+  }
+
+  // ---------- 開いているメールの行の目印 (枠を滑らせるアニメーション用) ----------
+  // 枠は CSS のアンカー配置で行に追従させる。Gmail は開いている行の印 (.aps) を一度外してから
+  // 次の行に付けるため、.aps をそのまま追うとアンカーが一瞬なくなり、枠が滑らずに飛ぶ。
+  // そこで最後に開いた行に data-gmx-open を付け、次の行が開くまで残しておく。
+  // Gmail は表示していないフォルダの一覧も DOM に残すので、見えている一覧の行だけを対象にする。
+
+  let openRow = null;
+  let openRowTimer = 0;
+
+  function markOpenRow() {
+    const row = [...document.querySelectorAll('.Nr.Nm > .Nu tr.zA.aps')].find((r) => r.offsetParent);
+    if (row) {
+      clearTimeout(openRowTimer);
+      openRowTimer = 0;
+      if (row === openRow) return;
+      openRow?.removeAttribute('data-gmx-open');
+      row.setAttribute('data-gmx-open', '');
+      openRow = row;
+    } else if (openRow && !openRowTimer) {
+      // 本当にメールを閉じたときだけ、少し待ってから枠を消す
+      openRowTimer = setTimeout(() => {
+        openRowTimer = 0;
+        if (![...document.querySelectorAll('.Nr.Nm > .Nu tr.zA.aps')].some((r) => r.offsetParent)) {
+          openRow?.removeAttribute('data-gmx-open');
+          openRow = null;
+        }
+      }, 300);
+    }
+  }
+
+  // ---------- スレッドの差出人アバター ----------
+  // 写真のない差出人は Gmail が人型の既定画像 (profile_mask) を出すので、一覧と同じ頭文字と色にする。
+  // 色相は一覧と同じくメールアドレスから決まるので、一覧とスレッドで同じ人は同じ色になる。
+  // 後から写真が読み込まれたら (src が変わったら) 目印を外して写真を見せる。
+
+  function scanThreadAvatars() {
+    for (const img of document.querySelectorAll('.aCi img.ajn')) {
+      const box = img.closest('.aCi');
+      const isDefault = settings.uiEnabled && settings.avatars && /profile_mask/.test(img.src);
+      if (!isDefault) {
+        if (box.dataset.gmxI) {
+          delete box.dataset.gmxI;
+          box.style.removeProperty('--gmx-h');
+        }
+        continue;
+      }
+      const email = img.getAttribute('jid') || '';
+      const who = img.closest('[role="listitem"]')?.querySelector(`.gD[email="${CSS.escape(email)}"]`);
+      const { initial, hue } = identity(who?.getAttribute('name') || img.dataset.name, email);
+      if (box.dataset.gmxI !== initial) box.dataset.gmxI = initial;
+      if (box.style.getPropertyValue('--gmx-h') !== hue) box.style.setProperty('--gmx-h', hue);
+    }
+  }
+
+  // ---------- ヘッダーの「Mailglass の設定」ボタン ----------
+  // Gmail の設定 (歯車) の左に置く。歯車が見つからないときは何もしない (Gmail の作りが変わっても壊れない)。
+  // 見た目を戻す (uiEnabled オフ) ときも設定を開けるよう、ボタンは常に出す。
+
+  function ensureHeaderButton() {
+    if (document.getElementById('gmx-hbtn')) return;
+    const gear = document.querySelector('header[role="banner"] a.FH[role="button"]')?.parentElement;
+    if (!gear?.parentElement) return;
+    const btn = h(
+      'button',
+      {
+        id: 'gmx-hbtn',
+        type: 'button',
+        class: 'gmx-hbtn',
+        'aria-label': 'Mailglass の設定',
+        title: 'Mailglass の設定',
+        onclick: () => alive() && chrome.runtime.sendMessage({ type: 'gmx-options' }),
+      },
+      icon('layout'),
+    );
+    gear.before(btn);
+  }
+
+  function scan() {
+    ensureHeaderButton();
+    detectTheme();
+    scanRows();
+    scanThreadAvatars();
+    markOpenRow();
+    watchThread();
+    popoutReplies();
+  }
+
+  let scanTimer = 0;
+  // head への <style> 追加 (テーマ切り替え) も拾えるよう、文書全体を見る
+  new MutationObserver(() => {
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(scan, 80);
+  }).observe(root, { childList: true, subtree: true });
+
+  // ---------- 左ナビのラベル一覧の開閉 (すっきり表示) ----------
+  // ラベル一覧 (.nM の 2 つ目の .yJ) は普段は畳んでおき、見出し「ラベル」(.aAw) のクリックで開閉する。
+  // 開閉の状態はブラウザに覚えておく。見出しの「+」(ラベルの作成) は Gmail にそのまま任せる。
+
+  chrome.storage.local.get('labelsOpen', (o) => {
+    if (alive()) root.classList.toggle('gmx-labels-open', !!o.labelsOpen);
+  });
+
+  addEventListener(
+    'click',
+    (e) => {
+      if (!root.classList.contains('gmx-clean') || !alive()) return;
+      const head = e.target instanceof Element && e.target.closest('.aeN .nM > .aAw');
+      if (!head || e.target.closest('[role="button"], button')) return;
+      const open = root.classList.toggle('gmx-labels-open');
+      chrome.storage.local.set({ labelsOpen: open });
+    },
+    true,
+  );
+
+  // ---------- トースト ----------
+
+  const TOAST_LIFE_MS = 8000;
+  const MAX_TOASTS = 4;
+  let toastHost = null;
+
+  function showToast(entry) {
+    if (!toastHost || !toastHost.isConnected) {
+      toastHost = h('div', { class: 'gmx-toasts', role: 'status', 'aria-live': 'polite' });
+      document.body.append(toastHost);
+    }
+    while (toastHost.children.length >= MAX_TOASTS) toastHost.firstElementChild.remove();
+
+    const { initial, hue } = identity(entry.from, entry.email);
+    // ホバー中は残り時間を止める (CSS の残り時間バーも :hover で止まる)
+    let remaining = TOAST_LIFE_MS;
+    let startedAt = Date.now();
+    let timer = 0;
+    const dismiss = () => {
+      clearTimeout(timer);
+      toast.classList.add('gmx-leaving');
+      setTimeout(() => toast.remove(), 240);
+    };
+    const toast = h(
+      'div',
+      {
+        class: 'gmx-toast',
+        style: `--gmx-h:${hue};--gmx-life:${TOAST_LIFE_MS}ms`,
+        onclick: () => {
+          if (entry.messageId) location.hash = `#all/${entry.messageId}`;
+          dismiss();
+        },
+        onmouseenter: () => {
+          clearTimeout(timer);
+          remaining -= Date.now() - startedAt;
+        },
+        onmouseleave: () => {
+          startedAt = Date.now();
+          timer = setTimeout(dismiss, Math.max(0, remaining));
+        },
+      },
+      h('div', { class: 'gmx-avatar', 'aria-hidden': 'true' }, initial),
+      h(
+        'div',
+        { class: 'gmx-toast-body' },
+        h('div', { class: 'gmx-toast-from' }, h('b', null, entry.from || '新着メール'), '新着'),
+        h('div', { class: 'gmx-toast-title' }, entry.title || '(件名なし)'),
+        entry.summary ? h('div', { class: 'gmx-toast-summary' }, entry.summary) : null,
+      ),
+      h(
+        'button',
+        {
+          class: 'gmx-toast-close',
+          type: 'button',
+          'aria-label': '閉じる',
+          onclick: (e) => {
+            e.stopPropagation();
+            dismiss();
+          },
+        },
+        icon('close'),
+      ),
+      h('div', { class: 'gmx-toast-bar' }),
+    );
+    toastHost.append(toast);
+    timer = setTimeout(dismiss, remaining);
+  }
+
+  // ---------- コマンドパレット ----------
+
+  const COMMANDS = [
+    { label: '新規メールを作成', icon: 'pen', keys: 'compose new 作成', run: compose },
+    { label: '受信トレイ', icon: 'inbox', keys: 'inbox', hash: '#inbox' },
+    { label: 'スター付き', icon: 'star', keys: 'starred', hash: '#starred' },
+    { label: 'スヌーズ中', icon: 'clock', keys: 'snoozed', hash: '#snoozed' },
+    { label: '送信済み', icon: 'send', keys: 'sent', hash: '#sent' },
+    { label: '下書き', icon: 'file', keys: 'drafts', hash: '#drafts' },
+    { label: 'すべてのメール', icon: 'mail', keys: 'all', hash: '#all' },
+    { label: '迷惑メール', icon: 'alert', keys: 'spam', hash: '#spam' },
+    { label: 'ゴミ箱', icon: 'trash', keys: 'trash', hash: '#trash' },
+    { label: '未読のメールだけ表示', icon: 'mail', keys: 'unread 未読', hash: '#search/is%3Aunread' },
+    { label: '添付ファイルのあるメール', icon: 'clip', keys: 'attachment 添付', hash: '#search/has%3Aattachment' },
+    { label: 'Gmail の設定', icon: 'sliders', keys: 'settings', hash: '#settings/general' },
+    {
+      label: '拡張機能の設定',
+      icon: 'sliders',
+      keys: 'options extension 拡張',
+      run: () => alive() && chrome.runtime.sendMessage({ type: 'gmx-options' }),
+    },
+  ];
+
+  function compose() {
+    const btn = document.querySelector('.T-I.T-I-KE.L3');
+    if (btn) press(btn); // Gmail のボタンは click だけでは反応しない
+  }
+
+  // 左ナビに出ているユーザーのラベルを拾う
+  function labelCommands() {
+    const seen = new Set();
+    const list = [];
+    for (const a of document.querySelectorAll('.aeN a[href*="#label/"]')) {
+      const href = a.getAttribute('href');
+      const hash = href.slice(href.indexOf('#'));
+      const label = a.textContent.trim();
+      if (!label || seen.has(hash)) continue;
+      seen.add(hash);
+      list.push({ label, icon: 'tag', keys: '', hash, hint: 'ラベル' });
+    }
+    return list;
+  }
+
+  let overlay = null;
+  let returnFocus = null;
+
+  function closePalette() {
+    if (!overlay) return;
+    overlay.remove();
+    overlay = null;
+    returnFocus?.focus?.();
+    returnFocus = null;
+  }
+
+  function openPalette() {
+    returnFocus = document.activeElement;
+    const all = [...COMMANDS, ...labelCommands()];
+    let items = [];
+    let selected = 0;
+
+    const list = h('div', { class: 'gmx-palette-list', role: 'listbox', id: 'gmx-palette-list' });
+    const input = h('input', {
+      class: 'gmx-palette-input',
+      type: 'text',
+      role: 'combobox',
+      'aria-expanded': 'true',
+      'aria-controls': 'gmx-palette-list',
+      'aria-autocomplete': 'list',
+      placeholder: '移動先やメールを検索…',
+      'aria-label': 'コマンドパレット',
+      spellcheck: 'false',
+    });
+
+    const run = (item) => {
+      closePalette();
+      if (item.run) item.run();
+      else if (item.hash) location.hash = item.hash;
+    };
+
+    const select = (index) => {
+      if (!items.length) return input.removeAttribute('aria-activedescendant');
+      selected = (index + items.length) % items.length;
+      list.querySelectorAll('.gmx-item').forEach((el, i) => {
+        el.setAttribute('aria-selected', String(i === selected));
+        if (i === selected) {
+          el.scrollIntoView({ block: 'nearest' });
+          input.setAttribute('aria-activedescendant', el.id);
+        }
+      });
+    };
+
+    const render = () => {
+      const q = input.value.trim().toLowerCase();
+      items = all.filter((c) => !q || `${c.label} ${c.keys}`.toLowerCase().includes(q));
+      if (q) {
+        items.push({
+          label: `「${input.value.trim()}」をメールから検索`,
+          icon: 'search',
+          hash: `#search/${encodeURIComponent(input.value.trim())}`,
+          hint: 'Enter',
+        });
+      }
+      list.replaceChildren(
+        ...items.map((item, i) =>
+          h(
+            'div',
+            {
+              class: 'gmx-item',
+              role: 'option',
+              id: `gmx-opt-${i}`,
+              onclick: () => run(item),
+              onmousemove: () => i !== selected && select(i),
+            },
+            icon(item.icon),
+            h('span', { class: 'gmx-item-label' }, item.label),
+            item.hint ? h('span', { class: 'gmx-item-hint' }, item.hint) : null,
+          ),
+        ),
+      );
+      if (!items.length) list.append(h('div', { class: 'gmx-empty' }, '一致する項目がありません'));
+      select(0);
+    };
+
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', (e) => {
+      // 変換中の Enter や矢印は IME が使うので拾わない
+      if (e.isComposing) return;
+      if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) select(selected + 1);
+      else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) select(selected - 1);
+      else if (e.key === 'Enter') items[selected] && run(items[selected]);
+      else if (e.key === 'Escape') closePalette();
+      else return;
+      e.preventDefault();
+    });
+
+    const key = (k, text) => h('span', null, h('span', { class: 'gmx-kbd' }, k), text);
+    overlay = h(
+      'div',
+      { class: 'gmx-overlay', onmousedown: (e) => e.target === overlay && closePalette() },
+      h(
+        'div',
+        { class: 'gmx-palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'コマンドパレット' },
+        h('div', { class: 'gmx-palette-head' }, icon('search'), input),
+        list,
+        h('div', { class: 'gmx-palette-foot' }, key('↑↓', '移動'), key('Enter', '決定'), key('Esc', '閉じる')),
+      ),
+    );
+    // Gmail のキーボードショートカットに入力が流れないようにする
+    for (const type of ['keydown', 'keypress', 'keyup']) {
+      overlay.addEventListener(type, (e) => e.stopPropagation());
+    }
+    document.body.append(overlay);
+    render();
+    input.focus();
+  }
+
+  function isEditable(el) {
+    return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  }
+
+  function onKeydown(e) {
+    if (!alive()) return window.removeEventListener('keydown', onKeydown, true);
+    if (!settings.uiEnabled || !settings.palette) return;
+    const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (!mod || e.shiftKey || e.altKey || e.key?.toLowerCase() !== 'k') return;
+    // 作成画面の Ctrl+K (リンク挿入) など、入力中の操作は Gmail に任せる
+    if (!overlay && isEditable(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (overlay) closePalette();
+    else openPalette();
+  }
+
+  window.addEventListener('keydown', onKeydown, true);
+
+  // ---------- 起動 ----------
+
+  root.style.setProperty('--gmx-kbd', IS_MAC ? '"⌘K"' : '"Ctrl K"');
+
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type !== 'gmx-new-mail') return false;
+    // 別アカウントの新着は出さない。テスト通知はアカウントを問わず出す
+    const mine = msg.test || String(msg.account) === account;
+    // 見えていないタブに出しても気づけないので、その場合はデスクトップ通知に任せる
+    const shown = mine && !!settings.toasts && (msg.test || document.visibilityState === 'visible');
+    if (shown && document.body) for (const entry of msg.entries || []) showToast(entry);
+    sendResponse({ shown });
+    return false;
+  });
+
+  // 起動直後のちらつきを避けるため、前回の設定とテーマ (このブラウザに控えたもの) を先に当てる。
+  // 既定値では当てない (見た目をオフにしている人に一瞬モダン表示が出てしまうため)。
+  // 本当の設定 (sync) が届いたらそちらで上書きし、次回のために控えておく。
+  let synced = false;
+
+  function applySynced(s) {
+    synced = true;
+    apply(s);
+    if (alive()) chrome.storage.local.set({ gmxSettings: s });
+  }
+
+  chrome.storage.local.get(['gmxDark', 'gmxSettings'], (r) => {
+    if (dark === null && r.gmxDark != null) setDark(r.gmxDark);
+    if (!synced && r.gmxSettings) apply({ ...GMX_DEFAULTS, ...r.gmxSettings });
+  });
+  chrome.storage.sync.get(GMX_DEFAULTS, applySynced);
+  chrome.storage.onChanged.addListener((_changes, area) => {
+    if (area === 'sync' && alive()) chrome.storage.sync.get(GMX_DEFAULTS, applySynced);
+  });
+  reduceMotion.addEventListener('change', () => synced && apply(settings));
+})();

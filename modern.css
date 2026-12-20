@@ -1,0 +1,1736 @@
+/*
+ * 見た目の上書き。
+ *
+ * - Gmail 本体への変更はすべて html.gmx-on 配下に限定する (設定でオフにできる)。
+ *   「すっきり表示」(html.gmx-clean) は、使う機会の少ない Gmail の部品を隠す。
+ * - Gmail のクラス名は難読化されているが、ここで使うものは実機の DOM で確認済み。
+ *   幅の計算は Gmail の JS が持っているので、幅が JS で決まる要素の幅や横の余白は変えない。
+ *   (左ナビ .aeN と本体 .bkK は flex なので、ナビの外側の余白は本体側が吸収する)
+ *   行の高さも Gmail が決めているので、行の余白は擬似要素の inset で作る。
+ * - 配色は CSS 変数に集約し、Gmail がダークテーマのとき content.js が html.gmx-dark を付ける。
+ * - .gmx-* は拡張機能が自分で追加する要素 (トースト、コマンドパレット)。
+ *
+ * デザインの方針: 少し沈んだ台紙の上に、輪郭線と 2 層の柔らかい影で白いカードを浮かせる。
+ * 色はアクセント 1 色だけ。文字は大きさと太さの段差で情報の優先度を表す。
+ */
+
+/* ================= 配色と寸法 ================= */
+
+:root {
+  /* content.js が設定のアクセントカラーと、その上に載せる文字色 (白か黒) で上書きする */
+  --gmx-accent: #2563eb;
+  --gmx-on-accent: #fff;
+  --gmx-r: 16px; /* カード */
+  --gmx-r-md: 12px; /* ボタン、行 */
+  --gmx-r-sm: 10px; /* 小さな部品 */
+  --gmx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --gmx-font: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', 'BIZ UDPGothic', 'Yu Gothic UI',
+    'Hiragino Sans', 'Noto Sans JP', system-ui, sans-serif;
+}
+
+/* ライトの配色。Gmail はダークテーマでもメール本文の領域 (.ao9 / .iY / .btDi4d) を
+   白地に黒文字で描くので、ダーク時もその中はライトの配色を使う */
+:root,
+:root.gmx-dark :is(.ao9, .iY, .btDi4d) {
+  --gmx-accent-text: color-mix(in oklab, var(--gmx-accent), black 8%);
+  --gmx-accent-2: color-mix(in oklab, var(--gmx-accent), #8b5cf6 38%);
+  --gmx-bg: #f1f2f4; /* ほぼ無彩色の明るいグレー。白いカードとの差は影と輪郭で出す */
+  --gmx-surface: #ffffff;
+  --gmx-surface-2: #f5f6f9;
+  --gmx-chip: #eef0f4;
+  --gmx-line: rgba(15, 23, 42, 0.08);
+  --gmx-text: #0f1218;
+  --gmx-sub: #2f3644;
+  --gmx-muted: #667085;
+  --gmx-hover: rgba(15, 23, 42, 0.045);
+  --gmx-tint: color-mix(in srgb, var(--gmx-accent) 8%, var(--gmx-surface));
+  --gmx-tint-strong: color-mix(in srgb, var(--gmx-accent) 14%, var(--gmx-surface));
+  --gmx-ring: color-mix(in srgb, var(--gmx-accent) 28%, transparent);
+  --gmx-shadow-sm: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --gmx-shadow: 0 0 0 1px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.05),
+    0 12px 32px -14px rgba(15, 23, 42, 0.18);
+  --gmx-pop-shadow: 0 24px 56px -12px rgba(15, 18, 25, 0.28), 0 0 0 1px rgba(15, 18, 25, 0.07);
+  --gmx-glass: color-mix(in srgb, var(--gmx-surface) 82%, transparent);
+  --gmx-scrim: rgba(15, 18, 25, 0.3);
+  /* アバターの明度と彩度 (色相は差出人ごとに --gmx-h) */
+  --gmx-av-bg: 0.92 0.06;
+  --gmx-av-fg: 0.42 0.13;
+}
+
+:root.gmx-dark {
+  --gmx-accent-text: color-mix(in oklab, var(--gmx-accent), white 45%);
+  --gmx-bg: #0b0c0e;
+  --gmx-surface: #161a21;
+  --gmx-surface-2: #1b1f27;
+  --gmx-chip: #232730;
+  --gmx-line: rgba(255, 255, 255, 0.08);
+  --gmx-text: #eceef2;
+  --gmx-sub: #c5cad3;
+  --gmx-muted: #8d95a3;
+  --gmx-hover: rgba(255, 255, 255, 0.05);
+  --gmx-tint: color-mix(in srgb, var(--gmx-accent) 16%, var(--gmx-surface));
+  --gmx-tint-strong: color-mix(in srgb, var(--gmx-accent) 26%, var(--gmx-surface));
+  --gmx-ring: color-mix(in srgb, var(--gmx-accent) 45%, transparent);
+  --gmx-shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --gmx-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 14px 36px -14px rgba(0, 0, 0, 0.75);
+  --gmx-pop-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --gmx-glass: color-mix(in srgb, var(--gmx-surface) 80%, transparent);
+  --gmx-scrim: rgba(0, 0, 0, 0.5);
+  --gmx-av-bg: 0.31 0.06;
+  --gmx-av-fg: 0.88 0.09;
+}
+
+/* ダーク時のメール本文の領域は白い紙のカードにする。メール自身の白地と同じ白にして、帯が出ないようにする */
+:root.gmx-dark :is(.ao9, .iY, .btDi4d) {
+  --gmx-surface: #ffffff;
+  --gmx-surface-2: #eef0f4;
+}
+
+/* ただしメールを開いていない空の閲覧ペイン (.apa .apb の案内だけ) は、白いとまぶしいので暗いまま */
+html.gmx-on.gmx-dark .ao9:has(> .apa .apb) {
+  background: #161a21 !important;
+}
+
+html.gmx-on.gmx-dark .ao9 .apa .apb {
+  color: #8d95a3 !important;
+}
+
+/* ================= 全体 ================= */
+
+/* 背景は無地。色や光を足すと野暮ったく見えるので、カードとの明度差だけで奥行きを出す */
+html.gmx-on body {
+  background: var(--gmx-bg) !important;
+}
+
+html.gmx-on .wl,
+html.gmx-on .brC-aT5-aOt-Jw,
+html.gmx-on header[role='banner'] {
+  background: transparent !important;
+}
+
+/* アイコンフォントを壊さないよう、文字を持つ要素だけ書体を差し替える */
+html.gmx-on body,
+html.gmx-on tr.zA,
+html.gmx-on .yW,
+html.gmx-on .bog,
+html.gmx-on .y2,
+html.gmx-on .xW,
+html.gmx-on .TO,
+html.gmx-on .nU,
+html.gmx-on .bsU,
+html.gmx-on .T-I,
+html.gmx-on .HW,
+html.gmx-on h2.hP,
+html.gmx-on .gD,
+html.gmx-on .g3,
+html.gmx-on .ams,
+html.gmx-on .hN,
+html.gmx-on .av,
+html.gmx-on form[role='search'] input {
+  font-family: var(--gmx-font) !important;
+}
+
+/* 和文の詰め (見出しと短い表示だけ。メール本文には掛けない) */
+html.gmx-on :is(h2.hP, .TO, .yW, .bog, .gD, .ams, .T-I-KE) {
+  font-feature-settings: 'palt';
+}
+
+html.gmx-on :is(.xW, .g3, .bsU, .Dj) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ================= 検索バー ================= */
+
+html.gmx-on form[role='search'] {
+  position: relative;
+  background: var(--gmx-glass) !important;
+  backdrop-filter: blur(16px) saturate(1.6);
+  border-radius: 16px !important;
+  box-shadow: var(--gmx-shadow-sm), 0 6px 18px -10px rgba(15, 23, 42, 0.18) !important;
+  transition: box-shadow 0.16s var(--gmx-ease), background 0.16s var(--gmx-ease);
+}
+
+html.gmx-on form[role='search']:focus-within {
+  background: var(--gmx-surface) !important;
+  box-shadow: 0 0 0 1.5px var(--gmx-accent), 0 0 0 5px var(--gmx-ring) !important;
+}
+
+/* コマンドパレットのショートカット表示 (Mac では content.js が ⌘K に差し替える) */
+html.gmx-palette-on form[role='search']::after {
+  content: var(--gmx-kbd, 'Ctrl K');
+  position: absolute;
+  right: 56px;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--gmx-chip);
+  box-shadow: inset 0 0 0 1px var(--gmx-line);
+  color: var(--gmx-muted);
+  font: 600 11px/1.2 var(--gmx-font);
+  pointer-events: none;
+}
+
+html.gmx-palette-on form[role='search']:focus-within::after {
+  display: none;
+}
+
+/* ================= 左ナビ (カード) ================= */
+
+html.gmx-on .aeN {
+  margin: 0 12px 16px 12px !important;
+  background: var(--gmx-surface) !important;
+  border-radius: var(--gmx-r);
+  box-shadow: var(--gmx-shadow);
+}
+
+/* .bhZ はナビを畳んだ状態。幅が違うので配置は Gmail に任せる */
+html.gmx-on .aeN:not(.bhZ) .z0 {
+  padding: 4px 12px 0 !important;
+}
+
+html.gmx-on .aeN:not(.bhZ) .T-I.T-I-KE.L3 {
+  flex: 1 1 auto;
+  min-width: 0 !important;
+  height: 46px !important;
+  justify-content: center;
+}
+
+/* 作成ボタン: 単色に上端のハイライトと色付きの影 */
+html.gmx-on .T-I.T-I-KE.L3 {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--gmx-accent), white 14%), var(--gmx-accent)) !important;
+  color: var(--gmx-on-accent) !important;
+  border-radius: var(--gmx-r-md) !important;
+  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--gmx-accent) 80%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+  transition: filter 0.16s var(--gmx-ease), transform 0.1s var(--gmx-ease), box-shadow 0.16s var(--gmx-ease);
+}
+
+/* 鉛筆アイコンは黒い画像なので、文字色に合わせて反転する */
+html.gmx-on .T-I.T-I-KE.L3::before {
+  filter: brightness(0) invert(var(--gmx-on-accent-invert, 1));
+}
+
+html.gmx-on .T-I.T-I-KE.L3:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 14px 28px -12px color-mix(in srgb, var(--gmx-accent) 85%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+html.gmx-motion .T-I.T-I-KE.L3:active {
+  scale: 0.98;
+}
+
+html.gmx-on .aeN:not(.bhZ) .TO {
+  margin: 1px 10px !important;
+  border-radius: var(--gmx-r-sm) !important;
+  transition: background 0.14s var(--gmx-ease);
+}
+
+html.gmx-on .aeN:not(.bhZ) .TO .TN {
+  padding-left: 14px !important;
+}
+
+html.gmx-on .TO .nU > a {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  color: var(--gmx-sub) !important;
+}
+
+/* アイコンは少し控えめに (選択中は濃く) */
+html.gmx-on .TO .qj {
+  opacity: 0.62;
+}
+
+html.gmx-on .TO:hover {
+  background: var(--gmx-hover) !important;
+}
+
+html.gmx-on .TO.nZ {
+  background: var(--gmx-tint-strong) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gmx-accent) 16%, transparent);
+}
+
+html.gmx-on .TO.nZ .nU > a {
+  color: var(--gmx-accent-text) !important;
+  font-weight: 600 !important;
+}
+
+html.gmx-on .TO.nZ .qj {
+  opacity: 1;
+}
+
+/* 未読数はピル型のバッジにする */
+html.gmx-on .aeN:not(.bhZ) .TO .bsU:not(:empty) {
+  padding: 0 8px !important;
+  min-width: 8px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--gmx-chip);
+  color: var(--gmx-sub) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 20px;
+  text-align: center;
+}
+
+html.gmx-on .aeN:not(.bhZ) .TO.nZ .bsU:not(:empty) {
+  background: var(--gmx-accent);
+  color: var(--gmx-on-accent) !important;
+}
+
+/* ================= メインのカード ================= */
+
+html.gmx-on .bkK > .nH {
+  box-sizing: border-box;
+  background: var(--gmx-surface) !important;
+  border-radius: var(--gmx-r) !important;
+  box-shadow: var(--gmx-shadow);
+}
+
+/* 分割表示のときは、一覧と本文を別々のカードにする。
+   親 (.Nr.Nm) が overflow: hidden なので外側の影は切れる。輪郭は内側の線と台紙との明度差で出す */
+html.gmx-on .bkK > .nH:has(.Nr.Nm) {
+  background: transparent !important;
+  box-shadow: none;
+}
+
+html.gmx-on .Nr.Nm > .Nu {
+  background: var(--gmx-surface);
+  border-radius: var(--gmx-r);
+  box-shadow: inset 0 0 0 1px var(--gmx-line);
+}
+
+html.gmx-on .Nr.Nm > .Nt {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+html.gmx-on .G-atb {
+  border-bottom: 0 !important;
+}
+
+/* ツールバーのアイコンボタンは角丸のホバー面にする */
+html.gmx-on .G-atb .T-I {
+  border-radius: var(--gmx-r-sm) !important;
+  transition: background 0.14s var(--gmx-ease);
+}
+
+html.gmx-on .G-atb .T-I:hover {
+  background: var(--gmx-hover) !important;
+}
+
+/* 検索フィルタ (差出人・全期間・添付ファイルあり…) をピル型のチップにする */
+html.gmx-on .HW.H0[role='button'] {
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--gmx-surface) !important;
+  box-shadow: var(--gmx-shadow-sm) !important;
+  color: var(--gmx-sub) !important;
+  font-weight: 500 !important;
+  transition: background 0.14s var(--gmx-ease), box-shadow 0.14s var(--gmx-ease);
+}
+
+html.gmx-on .HW.H0[role='button']:hover {
+  background: var(--gmx-surface-2) !important;
+}
+
+/* 本文側の背景は Gmail が別要素で塗っている。色をこちらの配色にそろえる */
+html.gmx-on .ao9,
+html.gmx-on .iY,
+html.gmx-on .btDi4d,
+html.gmx-on .nr.wR {
+  background: var(--gmx-surface) !important;
+}
+
+
+/* スクロールバーは細く控えめに */
+html.gmx-on body * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--gmx-muted) 45%, transparent) transparent;
+}
+
+/* ================= 一覧の行 ================= */
+
+/* 行の幅と高さは Gmail が計算しているので margin は付けず、背景を擬似要素で内側に描く */
+html.gmx-on tr.zA {
+  position: relative;
+  isolation: isolate;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html.gmx-on tr.zA::before {
+  content: '';
+  position: absolute;
+  inset: 3px 8px;
+  z-index: -1;
+  border-radius: var(--gmx-r-md);
+  transition: background 0.14s var(--gmx-ease), box-shadow 0.14s var(--gmx-ease);
+}
+
+html.gmx-on tr.zA:hover::before {
+  background: var(--gmx-surface-2);
+  box-shadow: inset 0 0 0 1px var(--gmx-line);
+}
+
+html.gmx-on tr.zA.x7::before {
+  background: var(--gmx-tint);
+}
+
+/* 開いているメール: 色面だけ (分割表示では「A. 開いているメールの選択表示」の共通の色面に置き換わる) */
+html.gmx-on tr.zA.aps::before {
+  background: var(--gmx-tint-strong);
+  box-shadow: none;
+}
+
+/* 文字の段差: 差出人 14 / 件名 13 / スニペット 12.5 */
+html.gmx-on tr.zA .yW {
+  font-size: 14px !important;
+}
+
+html.gmx-on tr.zA .bog {
+  font-size: 13px !important;
+}
+
+html.gmx-on tr.zA .y2 {
+  font-size: 12.5px !important;
+  color: var(--gmx-muted) !important;
+}
+
+html.gmx-on tr.zA.zE .yW {
+  color: var(--gmx-text) !important;
+  font-weight: 700 !important;
+}
+
+html.gmx-on tr.zA.zE .bog {
+  color: var(--gmx-text) !important;
+  font-weight: 600 !important;
+}
+
+html.gmx-on tr.zA.yO .yW {
+  color: var(--gmx-text) !important;
+  font-weight: 500 !important;
+}
+
+html.gmx-on tr.zA.yO .bog {
+  color: var(--gmx-sub) !important;
+  font-weight: 400 !important;
+}
+
+/* 日付は色をそろえる (Gmail は予定日などをオレンジで出す) */
+html.gmx-on tr.zA .xW span,
+html.gmx-on tr.zA .xW b {
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  color: var(--gmx-muted) !important;
+}
+
+html.gmx-on tr.zA.zE .xW span,
+html.gmx-on tr.zA.zE .xW b {
+  color: var(--gmx-text) !important;
+  font-weight: 600 !important;
+}
+
+/* 本文の抜粋に出る予定日などのチップ (Gmail はオレンジ) をアクセント色のピルにする */
+html.gmx-on tr.zA .by1.cL {
+  display: inline-block;
+  flex: none !important; /* 親が flex で、Gmail が伸ばしている */
+  width: fit-content !important;
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--gmx-tint);
+  color: var(--gmx-accent-text) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+}
+
+/* 一覧内のラベル: 色は Gmail のラベル色のまま、形だけピル型にする */
+html.gmx-on tr.zA .at {
+  border-radius: 999px !important;
+  border: 0 !important;
+}
+
+html.gmx-on tr.zA .au {
+  border: 0 !important;
+}
+
+html.gmx-on tr.zA .av {
+  padding: 0 4px;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+}
+
+/* スターなしの星は、行にカーソルを乗せたときだけ見せる */
+html.gmx-on tr.zA:not(:hover) td.apU :is([aria-label='スターなし'], [aria-label='Not starred']) {
+  opacity: 0;
+}
+
+/* 未読の印 (アバターを出さないとき)。アバターを出すときはアバターの右上に付ける */
+html.gmx-on:not(.gmx-avatars) tr.zA.zE td.PF::after {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gmx-accent);
+  box-shadow: 0 0 0 3px var(--gmx-ring);
+}
+
+html.gmx-on:not(.gmx-avatars) .Nr.Nm tr.zA.zE td.PF::after {
+  top: 20px;
+}
+
+/* ---------- 差出人アバター ----------
+ * content.js が td.oZ-x3 に data-gmx-i (頭文字) と --gmx-h (色相) を付ける。
+ * 普段はアバター、ホバー中と選択中はチェックボックスを見せる。 */
+html.gmx-avatars td.oZ-x3[data-gmx-i] {
+  position: relative;
+}
+
+html.gmx-avatars td.oZ-x3[data-gmx-i]::before {
+  content: attr(data-gmx-i);
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 12.5px/1 var(--gmx-font);
+  text-transform: uppercase;
+  background: oklch(var(--gmx-av-bg) var(--gmx-h, 250));
+  color: oklch(var(--gmx-av-fg) var(--gmx-h, 250));
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
+  /* Gmail 自身もこのセルの ::before を opacity: 0 で使っているので上書きする */
+  opacity: 1 !important;
+  pointer-events: none;
+  transition: opacity 0.14s var(--gmx-ease), scale 0.14s var(--gmx-ease);
+}
+
+/* 未読はアバターの右上の点 */
+html.gmx-avatars tr.zA.zE td.oZ-x3[data-gmx-i]::after {
+  content: '';
+  position: absolute;
+  left: 32px;
+  top: 50%;
+  translate: 0 -19px;
+  z-index: 2;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gmx-accent);
+  box-shadow: 0 0 0 2px var(--gmx-surface);
+  pointer-events: none;
+  transition: opacity 0.14s var(--gmx-ease);
+}
+
+html.gmx-avatars td.oZ-x3[data-gmx-i] .oZ-jc {
+  opacity: 0;
+  transition: opacity 0.14s var(--gmx-ease);
+}
+
+html.gmx-avatars tr.zA:hover td.oZ-x3[data-gmx-i] .oZ-jc,
+html.gmx-avatars tr.zA.x7 td.oZ-x3[data-gmx-i] .oZ-jc {
+  opacity: 1;
+}
+
+html.gmx-avatars tr.zA:hover td.oZ-x3[data-gmx-i]::before,
+html.gmx-avatars tr.zA.x7 td.oZ-x3[data-gmx-i]::before,
+html.gmx-avatars tr.zA:hover td.oZ-x3[data-gmx-i]::after,
+html.gmx-avatars tr.zA.x7 td.oZ-x3[data-gmx-i]::after {
+  opacity: 0 !important;
+  scale: 0.8;
+}
+
+html.gmx-avatars .Nr.Nm td.oZ-x3[data-gmx-i]::before {
+  left: 8px;
+  top: 0;
+  translate: none;
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+
+/* 分割表示の未読の点は、アバターに重ねず行の左の溝に置く (ホバーでチェックボックスが出ても見える) */
+html.gmx-avatars .Nr.Nm tr.zA.zE td.oZ-x3[data-gmx-i]::after {
+  left: 1px;
+  top: 14px;
+  translate: none;
+  width: 6px;
+  height: 6px;
+  box-shadow: none;
+}
+
+html.gmx-avatars .Nr.Nm tr.zA.zE:is(:hover, .x7) td.oZ-x3[data-gmx-i]::after {
+  opacity: 1 !important;
+  scale: 1;
+}
+
+
+/* ---------- 分割表示の一覧の行 ----------
+ * 行は flex の折り返しで 3 段に並ぶ。1 段目は重要マーク (td.WA) のぶん差出人が右にずれるので隠して左端をそろえる。
+ * ホバーで出る操作 (td.bq4) は 2 段目に割り込んで件名を押し下げるので、右上に浮かぶピルにする */
+html.gmx-clean .Nr.Nm tr.zA td.WA {
+  display: none !important;
+}
+
+html.gmx-on .Nr.Nm tr.zA :is(td.yX, td.a4W) {
+  padding-left: 10px !important;
+  box-sizing: border-box;
+}
+
+html.gmx-on .Nr.Nm tr.zA td.bq4 {
+  position: absolute !important;
+  top: 8px;
+  right: 14px;
+  z-index: 3;
+  width: auto !important;
+  height: 30px;
+  align-items: center;
+  padding: 0 4px !important;
+  border-radius: 999px;
+  background: var(--gmx-surface);
+  box-shadow: var(--gmx-shadow-sm), 0 4px 12px -4px rgba(15, 23, 42, 0.18);
+}
+
+/* ================= スレッド表示 ================= */
+
+html.gmx-on h2.hP {
+  font-size: 23px !important;
+  line-height: 1.35 !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: var(--gmx-text) !important;
+}
+
+/* ラベルをピル型のチップにする (.hN が名前、.hO が × ボタン) */
+html.gmx-on .hN {
+  border-radius: 999px 0 0 999px !important;
+  padding-left: 10px !important;
+  background: var(--gmx-tint) !important;
+  color: var(--gmx-accent-text) !important;
+  font-weight: 600;
+}
+
+html.gmx-on .hO {
+  border-radius: 0 999px 999px 0 !important;
+  padding-right: 7px !important;
+  background: var(--gmx-tint) !important;
+}
+
+/* メールの入れ子のカードはやめ、メールどうしは細い線で区切る */
+html.gmx-on .hx [role='listitem'] {
+  margin: 0 12px;
+  background: transparent;
+}
+
+html.gmx-on .hx [role='listitem'] + [role='listitem'] {
+  border-top: 1px solid var(--gmx-line);
+}
+
+html.gmx-on .gD {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: var(--gmx-text) !important;
+}
+
+html.gmx-on .g3 {
+  font-size: 12px !important;
+  color: var(--gmx-muted) !important;
+}
+
+html.gmx-on img.ajn {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--gmx-surface), 0 0 0 3px var(--gmx-line);
+}
+
+/* 写真のない差出人 (Gmail の人型の既定画像) は、一覧と同じ頭文字と色のアバターにする。
+   content.js が .aCi に data-gmx-i (頭文字) と --gmx-h (色相) を付ける。画像は透明にして残し、ホバーカードは効かせる */
+html.gmx-avatars .aCi[data-gmx-i] {
+  position: relative;
+}
+
+html.gmx-avatars .aCi[data-gmx-i] img.ajn {
+  opacity: 0;
+}
+
+html.gmx-avatars .aCi[data-gmx-i]::before {
+  content: attr(data-gmx-i);
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 16px/1 var(--gmx-font);
+  text-transform: uppercase;
+  background: oklch(var(--gmx-av-bg) var(--gmx-h, 250));
+  color: oklch(var(--gmx-av-fg) var(--gmx-h, 250));
+  box-shadow: 0 0 0 2px var(--gmx-surface), 0 0 0 3px var(--gmx-line);
+  pointer-events: none;
+}
+
+/* 返信・転送: 大きなピル。返信はアクセントの塗りで主役にする */
+html.gmx-on .amn .ams {
+  height: 40px !important;
+  line-height: 40px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--gmx-surface-2) !important;
+  box-shadow: inset 0 0 0 1px var(--gmx-line) !important;
+  color: var(--gmx-text) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  transition: filter 0.14s var(--gmx-ease), scale 0.1s var(--gmx-ease), box-shadow 0.14s var(--gmx-ease);
+}
+
+html.gmx-on .amn .ams:hover {
+  filter: brightness(0.97);
+}
+
+html.gmx-motion .amn .ams:active {
+  scale: 0.98;
+}
+
+html.gmx-on .amn .ams.bkH {
+  background: var(--gmx-accent) !important;
+  color: var(--gmx-on-accent) !important;
+  box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--gmx-accent) 75%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+html.gmx-on .amn .ams.bkH:hover {
+  filter: brightness(1.06);
+}
+
+/* 返信アイコンは暗い色の画像なので、文字色に合わせて反転する */
+html.gmx-on .amn .ams.bkH::before {
+  filter: brightness(0) invert(var(--gmx-on-accent-invert, 1));
+}
+
+/* スレッド未選択時の案内は控えめに */
+html.gmx-on .apa .apb {
+  color: var(--gmx-muted) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+}
+
+/* 作成画面の送信ボタン (本体と横の ▼ の両方) をアクセントカラーに合わせる */
+html.gmx-on div[role='dialog'] .T-I.T-I-atl {
+  background: var(--gmx-accent) !important;
+  color: var(--gmx-on-accent) !important;
+}
+
+/* 作成ウィンドウもカードの言葉づかいにそろえる */
+html.gmx-on .nH.Hd[role='dialog'] {
+  border-radius: var(--gmx-r) !important;
+  box-shadow: var(--gmx-pop-shadow) !important;
+  overflow: hidden;
+}
+
+/* ================= Gmail の設定画面 (#settings) =================
+ * 見出し (.f2 の h2.dt)、タブ (.fY の a.f0[role=tab])、設定の表 (.r4 table.cf の tr.r7 / td.r8 / td.r9)、
+ * 保存ボタン (.rU)。どれも実機の DOM で確認済み。表の構造は変えず、余白・線・部品の見た目だけを整える。 */
+
+html.gmx-on .f2 {
+  padding: 8px 8px 0;
+}
+
+html.gmx-on .f2 h2.dt {
+  font: 700 26px/1.3 var(--gmx-font) !important;
+  letter-spacing: -0.01em;
+  color: var(--gmx-text) !important;
+}
+
+/* タブはピル型。選択中はアクセントの色面 */
+html.gmx-on .fY {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--gmx-line) !important;
+  background: transparent !important;
+}
+
+html.gmx-on .fY :is(.fZ, .f1) {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+html.gmx-on .fY a.f0[role='tab'] {
+  display: inline-block;
+  padding: 7px 12px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  color: var(--gmx-sub) !important;
+  font: 500 13px/1.2 var(--gmx-font) !important;
+  white-space: nowrap;
+  text-decoration: none !important;
+  transition: background 0.14s var(--gmx-ease), color 0.14s var(--gmx-ease);
+}
+
+html.gmx-on .fY a.f0[role='tab']:hover {
+  background: var(--gmx-hover) !important;
+  color: var(--gmx-text) !important;
+}
+
+html.gmx-on .fY a.f0[role='tab'][aria-selected='true'] {
+  background: var(--gmx-tint-strong) !important;
+  color: var(--gmx-accent-text) !important;
+  font-weight: 600 !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gmx-accent) 16%, transparent);
+}
+
+/* 設定の表: 行どうしは細い線、見出しの列は太字、余白を広めに */
+html.gmx-on .r4 {
+  background: transparent !important;
+  padding: 0 8px;
+}
+
+html.gmx-on .r4 table.cf {
+  color: var(--gmx-sub);
+  font-family: var(--gmx-font) !important;
+}
+
+html.gmx-on .r4 tr.r7 > :is(td.r8, td.r9) {
+  padding: 18px 12px !important;
+  border-bottom: 1px solid var(--gmx-line) !important;
+  vertical-align: top;
+  line-height: 1.6;
+}
+
+html.gmx-on .r4 tr.r7:last-child > td {
+  border-bottom: 0 !important;
+}
+
+html.gmx-on .r4 td.r8 {
+  width: 220px;
+  color: var(--gmx-muted) !important;
+  font-size: 12.5px !important;
+}
+
+html.gmx-on .r4 td.r8 .rc {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--gmx-text) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  font-feature-settings: 'palt';
+}
+
+html.gmx-on .r4 td.r9 {
+  color: var(--gmx-sub) !important;
+  font-size: 13.5px !important;
+}
+
+html.gmx-on .r4 td.r9 :is(b, strong, .rc) {
+  color: var(--gmx-text) !important;
+  font-weight: 600 !important;
+}
+
+html.gmx-on .r4 a {
+  color: var(--gmx-accent-text) !important;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+html.gmx-on .r4 a:hover {
+  text-decoration: underline;
+}
+
+/* 入力部品 */
+html.gmx-on .r4 :is(input[type='radio'], input[type='checkbox']) {
+  accent-color: var(--gmx-accent);
+  width: 16px;
+  height: 16px;
+  margin: 3px 8px 0 0;
+  vertical-align: -3px;
+  cursor: pointer;
+}
+
+html.gmx-on .r4 select,
+html.gmx-on .r4 input:is([type='text'], [type='number'], [type='email'], :not([type])),
+html.gmx-on .r4 textarea {
+  min-height: 34px;
+  padding: 6px 10px !important;
+  border: 1px solid var(--gmx-line) !important;
+  border-radius: var(--gmx-r-sm) !important;
+  background-color: var(--gmx-surface) !important;
+  color: var(--gmx-text) !important;
+  font: 13.5px/1.4 var(--gmx-font) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.14s var(--gmx-ease), box-shadow 0.14s var(--gmx-ease);
+}
+
+html.gmx-on .r4 :is(select, input, textarea):focus-visible {
+  outline: none !important;
+  border-color: var(--gmx-accent) !important;
+  box-shadow: 0 0 0 4px var(--gmx-ring) !important;
+}
+
+/* 保存・キャンセル */
+html.gmx-on .rU {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 0 8px !important;
+}
+
+html.gmx-on .rU button {
+  min-width: 112px;
+  height: 40px;
+  padding: 0 20px;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--gmx-surface-2) !important;
+  box-shadow: inset 0 0 0 1px var(--gmx-line);
+  color: var(--gmx-text) !important;
+  font: 600 14px/1 var(--gmx-font) !important;
+  cursor: pointer;
+  transition: filter 0.14s var(--gmx-ease), scale 0.1s var(--gmx-ease), opacity 0.14s var(--gmx-ease);
+}
+
+html.gmx-on .rU button:first-child {
+  background: var(--gmx-accent) !important;
+  color: var(--gmx-on-accent) !important;
+  box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--gmx-accent) 75%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+html.gmx-on .rU button:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+html.gmx-motion .rU button:active:not(:disabled) {
+  scale: 0.97;
+}
+
+html.gmx-on .rU button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+}
+
+
+/* ---------- 設定 > ラベル (table.alO) ----------
+ * 行 tr.To = td.alT (名前 .alC と件数 .rb) + td.alQ (表示/非表示の切り替え。今の状態が span.alR、選べる側が span.alP)。
+ * 見出し行は td.r8.alL。切り替えはセグメント風のピルにする */
+
+html.gmx-on .r4 table.alO tr.To > td {
+  padding: 12px 10px !important;
+  border-bottom: 1px solid var(--gmx-line) !important;
+  vertical-align: middle !important;
+  transition: background 0.12s var(--gmx-ease);
+}
+
+html.gmx-on .r4 table.alO tr.To:hover > td {
+  background: var(--gmx-hover);
+}
+
+html.gmx-on .r4 table.alO tr.To > td:first-child {
+  border-radius: var(--gmx-r-sm) 0 0 var(--gmx-r-sm);
+}
+
+html.gmx-on .r4 table.alO tr.To > td:last-child {
+  border-radius: 0 var(--gmx-r-sm) var(--gmx-r-sm) 0;
+}
+
+html.gmx-on .r4 table.alO td.alT .alC {
+  color: var(--gmx-text) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+html.gmx-on .r4 table.alO td.alT .rb {
+  color: var(--gmx-muted) !important;
+  font-size: 12px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+html.gmx-on .r4 table.alO td.alL {
+  padding: 28px 10px 8px !important;
+  border-bottom: 1px solid var(--gmx-line) !important;
+  color: var(--gmx-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+}
+
+html.gmx-on .r4 table.alO td.r8.alL {
+  color: var(--gmx-text) !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+
+html.gmx-on .r4 table.alO td.alQ :is(.alR, .alP) {
+  display: inline-block;
+  margin: 2px 2px 2px 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px !important;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-decoration: none !important;
+}
+
+html.gmx-on .r4 table.alO td.alQ .alR {
+  background: var(--gmx-tint-strong);
+  color: var(--gmx-accent-text) !important;
+  font-weight: 600 !important;
+}
+
+html.gmx-on .r4 table.alO td.alQ .alP {
+  color: var(--gmx-muted) !important;
+  cursor: pointer;
+  transition: background 0.12s var(--gmx-ease), color 0.12s var(--gmx-ease);
+}
+
+html.gmx-on .r4 table.alO td.alQ .alP:hover {
+  background: var(--gmx-chip);
+  color: var(--gmx-text) !important;
+}
+
+/* 「新しいラベルを作成」 */
+html.gmx-on .r4 button.alZ {
+  height: 36px;
+  padding: 0 18px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--gmx-accent) !important;
+  color: var(--gmx-on-accent) !important;
+  font: 600 13.5px/1 var(--gmx-font) !important;
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--gmx-accent) 75%, transparent);
+  cursor: pointer;
+}
+
+html.gmx-motion .r4 button.alZ:active {
+  scale: 0.97;
+}
+
+/* ---------- 設定 > フィルタとブロック中のアドレス ----------
+ * 行 tr.r7 = td.qX (チェック) + td.qV (条件と処理) + td.qS (編集/削除などの span.sA)。
+ * 見出し行は tr.rhnR1b td.CZ。下の操作は button.qR と span.sA */
+
+html.gmx-on .r4 tr.r7 > :is(td.qX, td.qV, td.qS) {
+  padding: 14px 10px !important;
+  border-bottom: 1px solid var(--gmx-line) !important;
+  vertical-align: middle !important;
+  transition: background 0.12s var(--gmx-ease);
+}
+
+html.gmx-on .r4 tr.r7:hover > :is(td.qX, td.qV, td.qS) {
+  background: var(--gmx-hover);
+}
+
+html.gmx-on .r4 tr.r7 > td.qX {
+  width: 32px;
+  border-radius: var(--gmx-r-sm) 0 0 var(--gmx-r-sm);
+}
+
+html.gmx-on .r4 tr.r7 > td.qS {
+  border-radius: 0 var(--gmx-r-sm) var(--gmx-r-sm) 0;
+  white-space: nowrap;
+}
+
+html.gmx-on .r4 tr.r7 > td.qV {
+  color: var(--gmx-sub) !important;
+  font-size: 13px !important;
+  line-height: 1.6;
+}
+
+html.gmx-on .r4 tr.r7 > td.qV :is(b, strong) {
+  color: var(--gmx-text) !important;
+}
+
+html.gmx-on .r4 tr.rhnR1b > td.CZ {
+  padding: 24px 10px 10px !important;
+  border-bottom: 1px solid var(--gmx-line) !important;
+  color: var(--gmx-text) !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+
+/* 行の「編集」「削除」「ブロックを解除」は小さなピル */
+html.gmx-on .r4 td.qS .sA {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--gmx-chip);
+  color: var(--gmx-sub) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: background 0.12s var(--gmx-ease), color 0.12s var(--gmx-ease);
+}
+
+html.gmx-on .r4 td.qS .sA:hover {
+  background: var(--gmx-tint-strong);
+  color: var(--gmx-accent-text) !important;
+}
+
+/* 「新しいフィルタを作成」「フィルタをインポート」などの文字リンク */
+html.gmx-on .r4 .sA:not(td.qS .sA) {
+  color: var(--gmx-accent-text) !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+
+html.gmx-on .r4 .sA:not(td.qS .sA):hover {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+/* 「エクスポート」「選択したアドレスのブロックを解除」 */
+html.gmx-on .r4 button.qR {
+  height: 32px;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--gmx-surface-2) !important;
+  box-shadow: inset 0 0 0 1px var(--gmx-line);
+  color: var(--gmx-text) !important;
+  font: 600 13px/1 var(--gmx-font) !important;
+  cursor: pointer;
+}
+
+html.gmx-on .r4 button.qR:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+
+/* ---------- ヘッダーの「Mailglass の設定」ボタン (content.js が歯車の左に置く) ----------
+   見た目をオフにしていても出すので、gmx-on に依存させない。色はヘッダーの文字色 (テーマ追従) を使う */
+#gmx-hbtn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.78;
+  cursor: pointer;
+  transition: background 0.14s ease, opacity 0.14s ease, scale 0.1s ease;
+}
+
+#gmx-hbtn:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+html.gmx-motion #gmx-hbtn:active {
+  scale: 0.94;
+}
+
+#gmx-hbtn:focus-visible {
+  outline: 2px solid color-mix(in srgb, currentColor 55%, transparent);
+  outline-offset: 1px;
+}
+
+/* Gmail はヘッダーの svg を塗りつぶすので、線のアイコンに戻す */
+#gmx-hbtn .gmx-icon {
+  width: 22px;
+  height: 22px;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8;
+}
+
+/* ================= すっきり表示 (gmx-clean) =================
+ * 使う機会の少ない Gmail の部品を隠し、メールに集中できるようにする。設定でオフにできる。 */
+
+/* 右端のサイドパネル (カレンダー、Keep、ToDo…)。隠すと本体が右端まで広がる */
+html.gmx-clean .bAw:has([role='complementary']) {
+  display: none !important;
+}
+
+html.gmx-clean .bkK {
+  margin-right: 16px !important;
+}
+
+/* 容量・利用規約・アクティビティの表示 (一覧の下と、スレッド未選択時の本文側) */
+html.gmx-clean [role='main'] [role='contentinfo'],
+html.gmx-clean .AO [role='contentinfo'] {
+  display: none !important;
+}
+
+/* スレッド未選択時の本文側: 容量の表示 (.apc) とフッター (.apO) */
+html.gmx-clean .apa :is(.apc, .apO) {
+  display: none !important;
+}
+
+/* ヘッダーのサポート (?) ボタン */
+html.gmx-clean header :is([aria-label='サポート'], [aria-label='Support']) {
+  display: none !important;
+}
+
+/* 重要マーク (») は行にカーソルを乗せたときだけ */
+html.gmx-clean tr.zA:not(:hover) td.WA {
+  opacity: 0;
+}
+
+/* ツールバーは控えめにして、カーソルを乗せたら濃くする */
+html.gmx-clean .G-atb .T-I {
+  opacity: 0.72;
+  transition: opacity 0.14s var(--gmx-ease), background 0.14s var(--gmx-ease);
+}
+
+html.gmx-clean .G-atb:hover .T-I {
+  opacity: 1;
+}
+
+/* ---------- すっきり表示: 冗長な表示を消す ---------- */
+
+/* 「すべてのメール」などで全行に出る「受信トレイ」ラベル */
+html.gmx-clean tr.zA .ar.as:has(> .at:is([title='受信トレイ'], [title='Inbox'])) {
+  display: none !important;
+}
+
+/* 未読数は受信トレイだけにする */
+html.gmx-clean .aeN .TO:not(:has(a[href$='#inbox'])) .bsU {
+  display: none !important;
+}
+
+/* ページ送りの「1–50 / 5,956 行」は控えめに */
+html.gmx-clean .Dj {
+  font-size: 12px !important;
+  color: var(--gmx-muted) !important;
+  opacity: 0.8;
+}
+
+/* ---------- すっきり表示: 操作ボタンはカーソルを乗せたときだけ ---------- */
+
+/* スレッド上部の印刷・別ウィンドウ */
+html.gmx-clean .byY .hj {
+  transition: opacity 0.16s var(--gmx-ease);
+}
+
+html.gmx-clean .byY:not(:hover) .hj {
+  opacity: 0;
+}
+
+/* 各メールの星・リアクション・返信・メニュー */
+html.gmx-clean .hx [role='listitem'] td.gH.acX {
+  transition: opacity 0.16s var(--gmx-ease);
+}
+
+html.gmx-clean .hx [role='listitem']:not(:hover):not(:focus-within) td.gH.acX {
+  opacity: 0;
+}
+
+/* ---------- すっきり表示: ラベル一覧を畳む (見出しのクリックで開閉、content.js) ---------- */
+
+html.gmx-clean .aeN .nM > .aAw {
+  position: relative;
+  cursor: pointer;
+}
+
+/* 開閉の向きを示す矢印。見出しの文字 (.aAv) の直後に並べ、文字の長さや言語に左右されないようにする */
+html.gmx-clean .aeN:not(.bhZ) .nM > .aAw > .aAv::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 0 9px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  vertical-align: 0.2em;
+  rotate: -45deg;
+  opacity: 0.7;
+  transition: rotate 0.2s var(--gmx-ease);
+  pointer-events: none;
+}
+
+html.gmx-clean.gmx-labels-open .aeN .nM > .aAw > .aAv::after,
+html.gmx-clean .aeN .nM:has(> .aAw + .yJ .TO.nZ) > .aAw > .aAv::after {
+  rotate: 45deg;
+}
+
+html.gmx-clean .aeN .nM > .aAw + .yJ {
+  interpolate-size: allow-keywords;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+html.gmx-motion.gmx-clean .aeN .nM > .aAw + .yJ {
+  transition: height 0.32s var(--gmx-ease), opacity 0.24s var(--gmx-ease);
+}
+
+/* 開いているとき、またはラベルを選択中のとき */
+html.gmx-clean.gmx-labels-open .aeN .nM > .aAw + .yJ,
+html.gmx-clean .aeN .nM > .aAw + .yJ:has(.TO.nZ) {
+  height: auto;
+  opacity: 1;
+}
+
+/* ---------- すっきり表示: 作成画面の「メールの内容を説明してください」(Gemini) の欄 ---------- */
+html.gmx-clean [role='dialog'] .LUPmie:has(:is([aria-label*='内容を説明'], [aria-label*='Describe'])) {
+  display: none !important;
+}
+
+/* ---------- ヘッダーの整理 (設定で個別に選ぶ) ---------- */
+
+html.gmx-hide-logo header a[aria-label='Gmail'] {
+  display: none !important;
+}
+
+html.gmx-hide-apps header :is(a[aria-label='Google アプリ'], a[aria-label='Google apps']) {
+  display: none !important;
+}
+
+html.gmx-hide-gemini header button[aria-label^='Gemini'] {
+  display: none !important;
+}
+
+/* ================= 動き (gmx-motion) =================
+ * 選択の移動、表示の切り替え、押した手応えをアニメーションにする。
+ * OS の「視差効果を減らす」設定のときは、content.js が gmx-motion を付けないので止まる。 */
+
+/* ---------- A. フォルダの選択表示が次の項目へ滑って移る ----------
+ * 選択中の項目 (.TO.nZ) をアンカーにして、ナビのカードに 1 枚だけ置いた色面をその位置へ動かす。
+ * 色面はナビの重なり順の最下層 (z-index: -1) に描き、項目自身の背景は消す。 */
+html.gmx-motion .aeN:not(.bhZ) {
+  isolation: isolate;
+}
+
+html.gmx-motion .aeN:not(.bhZ) .TO.nZ {
+  anchor-name: --gmx-nav;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+html.gmx-motion .aeN:not(.bhZ)::after {
+  content: '';
+  position: absolute;
+  position-anchor: --gmx-nav;
+  position-visibility: anchors-visible;
+  top: anchor(top);
+  bottom: anchor(bottom);
+  left: anchor(left);
+  right: anchor(right);
+  z-index: -1;
+  border-radius: var(--gmx-r-sm);
+  background: var(--gmx-tint-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gmx-accent) 16%, transparent);
+  pointer-events: none;
+  transition: top 0.32s var(--gmx-ease), bottom 0.32s var(--gmx-ease);
+}
+
+/* ---------- A. 開いているメールの選択表示も、フォルダと同じく色面ごと次の行へ滑る (分割表示) ----------
+ * 一覧のカード (.Nu) に 1 枚だけ置いた色面を、開いている行の位置へ動かす。色面は一覧の重なり順の最下層に描き、
+ * 開いている行自身の背景は消す。アンカーにする目印 (data-gmx-open) は content.js が最後に開いた行に付ける
+ * (Gmail が開いている行の印 .aps を一度外してから付け直しても、色面が消えずに滑るように)。
+ * 動きがオフのときも同じ色面を使い、その場で切り替わるだけにする。 */
+html.gmx-on .Nr.Nm > .Nu {
+  position: relative;
+  isolation: isolate;
+}
+
+html.gmx-on .Nr.Nm > .Nu tr.zA[data-gmx-open] {
+  anchor-name: --gmx-open;
+}
+
+html.gmx-on .Nr.Nm > .Nu tr.zA:is(.aps, [data-gmx-open])::before,
+html.gmx-on .Nr.Nm > .Nu tr.zA:is(.aps, [data-gmx-open]):hover::before {
+  background: transparent;
+  box-shadow: none;
+}
+
+html.gmx-on .Nr.Nm > .Nu::after {
+  content: '';
+  position: absolute;
+  position-anchor: --gmx-open;
+  position-visibility: anchors-visible;
+  top: calc(anchor(top) + 3px);
+  bottom: calc(anchor(bottom) + 3px);
+  left: calc(anchor(left) + 8px);
+  right: calc(anchor(right) + 8px);
+  z-index: -1;
+  border-radius: var(--gmx-r-md);
+  background: var(--gmx-tint-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gmx-accent) 16%, transparent);
+  pointer-events: none;
+}
+
+/* フォルダの色面と同じ速さとカーブ */
+html.gmx-motion .Nr.Nm > .Nu::after {
+  transition: top 0.32s var(--gmx-ease), bottom 0.32s var(--gmx-ease);
+}
+
+/* ---------- B. スレッドを開くと本文がふわっと現れる ---------- */
+@keyframes gmx-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+html.gmx-motion h2.hP {
+  animation: gmx-rise 0.34s var(--gmx-ease) both;
+}
+
+html.gmx-motion .hx [role='listitem'] {
+  animation: gmx-rise 0.4s var(--gmx-ease) 0.05s both;
+}
+
+/* ---------- C. フォルダを切り替えると、行が上から順に現れる ---------- */
+@keyframes gmx-fade-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+html.gmx-motion tr.zA {
+  animation: gmx-fade-in 0.32s var(--gmx-ease) both;
+}
+
+html.gmx-motion tr.zA:nth-child(2) { animation-delay: 0.02s; }
+html.gmx-motion tr.zA:nth-child(3) { animation-delay: 0.04s; }
+html.gmx-motion tr.zA:nth-child(4) { animation-delay: 0.06s; }
+html.gmx-motion tr.zA:nth-child(5) { animation-delay: 0.08s; }
+html.gmx-motion tr.zA:nth-child(6) { animation-delay: 0.1s; }
+html.gmx-motion tr.zA:nth-child(7) { animation-delay: 0.12s; }
+html.gmx-motion tr.zA:nth-child(8) { animation-delay: 0.14s; }
+html.gmx-motion tr.zA:nth-child(9) { animation-delay: 0.16s; }
+html.gmx-motion tr.zA:nth-child(n + 10) { animation-delay: 0.18s; }
+
+/* ---------- D. キーボード (j / k) で動かしている行を分かりやすく ---------- */
+html.gmx-on tr.zA:focus {
+  outline: none !important;
+}
+
+html.gmx-on tr.zA:focus-visible::before {
+  box-shadow: inset 0 0 0 2px var(--gmx-ring), inset 3px 0 0 var(--gmx-accent);
+}
+
+/* ---------- G. 押した瞬間にわずかに沈む ---------- */
+html.gmx-motion :is(.TO, .HW.H0[role='button'], .G-atb .T-I, .amn .ams) {
+  transition-property: background, box-shadow, filter, opacity, scale;
+  transition-duration: 0.14s;
+}
+
+html.gmx-motion :is(.TO, .HW.H0[role='button'], .G-atb .T-I):active {
+  scale: 0.97;
+}
+
+html.gmx-motion tr.zA:active::before {
+  scale: 0.99;
+}
+
+/* ================= トースト (新着メール) ================= */
+
+.gmx-toasts {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, calc(100vw - 40px));
+  font-family: var(--gmx-font);
+}
+
+.gmx-toast {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 12px;
+  align-items: start;
+  padding: 14px 12px 16px 14px;
+  border-radius: 16px;
+  background: var(--gmx-glass);
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: var(--gmx-pop-shadow);
+  color: var(--gmx-text);
+  cursor: pointer;
+  overflow: hidden;
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@starting-style {
+  .gmx-toast {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+.gmx-toast.gmx-leaving {
+  opacity: 0;
+  transform: translateX(24px);
+}
+
+.gmx-toast:hover {
+  background: color-mix(in srgb, var(--gmx-surface) 96%, transparent);
+}
+
+.gmx-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 16px/1 var(--gmx-font);
+  text-transform: uppercase;
+  background: oklch(var(--gmx-av-bg) var(--gmx-h, 250));
+  color: oklch(var(--gmx-av-fg) var(--gmx-h, 250));
+}
+
+.gmx-toast-body {
+  min-width: 0;
+}
+
+.gmx-toast-from {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--gmx-muted);
+}
+
+.gmx-toast-from b {
+  font-weight: 600;
+  color: var(--gmx-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gmx-toast-title {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gmx-toast-summary {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--gmx-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gmx-toast-close {
+  all: unset;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--gmx-muted);
+  cursor: pointer;
+}
+
+.gmx-toast-close:hover,
+.gmx-toast-close:focus-visible {
+  background: var(--gmx-hover);
+  color: var(--gmx-text);
+}
+
+/* 自動で閉じるまでの残り時間。ホバー中は止まる (content.js のタイマーも同じく止まる) */
+.gmx-toast-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--gmx-accent), var(--gmx-accent-2));
+  transform-origin: left;
+  animation: gmx-countdown var(--gmx-life, 8s) linear forwards;
+}
+
+.gmx-toast:hover .gmx-toast-bar {
+  animation-play-state: paused;
+}
+
+@keyframes gmx-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* ================= コマンドパレット ================= */
+
+.gmx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483001;
+  display: grid;
+  place-items: start center;
+  padding-top: 14vh;
+  background: var(--gmx-scrim);
+  backdrop-filter: blur(3px);
+  font-family: var(--gmx-font);
+  transition: opacity 0.16s ease;
+}
+
+.gmx-palette {
+  width: min(620px, calc(100vw - 32px));
+  border-radius: 18px;
+  /* 暗く・ぼかした背景の上に半透明を重ねると灰色にくすむので、ほぼ不透明にする */
+  background: color-mix(in srgb, var(--gmx-surface) 96%, transparent);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: var(--gmx-pop-shadow);
+  color: var(--gmx-text);
+  overflow: hidden;
+  transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@starting-style {
+  .gmx-overlay {
+    opacity: 0;
+  }
+
+  .gmx-palette {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+
+.gmx-palette-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--gmx-line);
+  color: var(--gmx-muted);
+}
+
+.gmx-palette-input {
+  all: unset;
+  flex: 1;
+  height: 54px;
+  font: 400 16px/1 var(--gmx-font);
+  color: var(--gmx-text);
+}
+
+.gmx-palette-input::placeholder {
+  color: var(--gmx-muted);
+}
+
+.gmx-palette-list {
+  max-height: min(380px, 52vh);
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.gmx-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--gmx-sub);
+}
+
+.gmx-item[aria-selected='true'] {
+  background: var(--gmx-tint-strong);
+  color: var(--gmx-text);
+}
+
+.gmx-item[aria-selected='true'] .gmx-icon {
+  color: var(--gmx-accent-text);
+}
+
+.gmx-item-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gmx-item-hint {
+  font-size: 12px;
+  color: var(--gmx-muted);
+}
+
+.gmx-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gmx-palette-foot {
+  display: flex;
+  gap: 16px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--gmx-line);
+  font-size: 12px;
+  color: var(--gmx-muted);
+}
+
+.gmx-kbd {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 4px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--gmx-line);
+  background: var(--gmx-chip);
+  font: 500 11px/1.2 var(--gmx-font);
+  text-align: center;
+}
+
+.gmx-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--gmx-muted);
+}
+
+/* OS の「視差効果を減らす」のときは content.js が gmx-motion を付けないので、動きの演出はそこで止まる。
+   ここでは常に付いている部品の出入りを、移動なしのフェードだけにする (残り時間のバーは動かしたまま) */
+@media (prefers-reduced-motion: reduce) {
+  .gmx-toast,
+  .gmx-palette {
+    transition-property: opacity !important;
+  }
+}
+
+/* ---------- 返信を自動でポップアップにする間、インラインの入力欄を見せない ---------- */
+/* content.js が返信・転送の操作を検知してから数秒だけ付ける (ポップアウトが終われば外す) */
+html.gmx-popping .gA.gt:has(td.I5) {
+  max-height: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

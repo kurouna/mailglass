@@ -1,0 +1,250 @@
+// 新着メールの確認と通知。Gmail の Atom フィードをログイン済み Cookie で取得する。
+importScripts('defaults.js');
+
+const APP_NAME = chrome.runtime.getManifest().name;
+const ALARM = 'gmx-check';
+const MAX_SEEN = 300; // 通知済みとして覚えておく ID の数 (フィードは最大 20 件)
+const MAX_NOTIFY = 5; // 一度に出す通知の上限。超えた分は 1 件にまとめる
+
+async function getSettings() {
+  return chrome.storage.sync.get(GMX_DEFAULTS);
+}
+
+function parseAccounts(text) {
+  const list = String(text)
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^\d+$/.test(s));
+  return list.length ? [...new Set(list)] : ['0'];
+}
+
+async function setupAlarm() {
+  const s = await getSettings();
+  await chrome.alarms.clear(ALARM);
+  if (!s.notifyEnabled) {
+    await chrome.action.setBadgeText({ text: '' });
+    await chrome.action.setTitle({ title: APP_NAME });
+    return;
+  }
+  chrome.alarms.create(ALARM, { periodInMinutes: Math.max(1, Number(s.intervalMin) || 1) });
+  // アラームの初回は 1 周期後なので、今の状態はすぐ取りに行く
+  checkAll();
+}
+
+// ---------- フィードの解析 (Service Worker には DOMParser がないので正規表現で読む) ----------
+
+function decodeEntities(text) {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&'); // 二重に解釈しないよう最後に戻す
+}
+
+function tag(xml, name) {
+  const m = xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`));
+  return m ? decodeEntities(m[1].trim()) : '';
+}
+
+function parseFeed(xml) {
+  const entries = [];
+  for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+    const body = m[1];
+    const href = decodeEntities((body.match(/<link[^>]*href="([^"]*)"/) || [])[1] || '');
+    const author = (body.match(/<author>([\s\S]*?)<\/author>/) || [])[1] || '';
+    const email = tag(author, 'email');
+    entries.push({
+      id: tag(body, 'id'),
+      title: tag(body, 'title'),
+      summary: tag(body, 'summary'),
+      from: tag(author, 'name') || email,
+      email,
+      messageId: (href.match(/[?&]message_id=([0-9a-f]+)/i) || [])[1] || '',
+    });
+  }
+  const full = Number.parseInt(tag(xml, 'fullcount'), 10);
+  return { count: Number.isFinite(full) ? full : entries.length, entries };
+}
+
+async function fetchFeed(account) {
+  const res = await fetch(`https://mail.google.com/mail/u/${account}/feed/atom`, {
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  if (res.status === 401) throw new Error('ログインしていません');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const xml = await res.text();
+  // 未ログインだとログインページの HTML が返る
+  if (!xml.includes('<feed')) throw new Error('ログインしていません');
+  return parseFeed(xml);
+}
+
+// ---------- 通知 ----------
+
+// 開いている Gmail タブにメッセージを配る。
+// 戻り値: フォーカス中のウィンドウの前面タブで、実際にトーストが表示されたかどうか。
+async function sendToGmailTabs(message) {
+  const tabs = await chrome.tabs.query({ url: 'https://mail.google.com/*' });
+  let seen = false;
+  for (const tab of tabs) {
+    try {
+      const res = await chrome.tabs.sendMessage(tab.id, message);
+      if (res?.shown && tab.active && (await chrome.windows.get(tab.windowId)).focused) seen = true;
+    } catch {
+      // content script が入っていないタブ (拡張機能の読み込み前から開いていた等) は飛ばす
+    }
+  }
+  return seen;
+}
+
+function notify(id, options, settings) {
+  chrome.notifications.create(id, {
+    type: 'basic',
+    iconUrl: 'icons/128.png',
+    requireInteraction: !!settings.sticky,
+    ...options,
+  });
+}
+
+async function checkAccount(account, settings) {
+  const feed = await fetchFeed(account);
+  const key = `seen_${account}`;
+  const stored = (await chrome.storage.local.get(key))[key];
+  const seen = new Set(stored || []);
+  const fresh = feed.entries.filter((e) => e.id && !seen.has(e.id));
+
+  // 初回 (stored がない) は既存の未読を通知せず、記録だけする
+  if (stored && fresh.length) {
+    const top = fresh.slice(0, MAX_NOTIFY);
+    // Gmail を見ている最中でトーストが出たなら、デスクトップ通知は重ねない
+    const shownInPage = await sendToGmailTabs({ type: 'gmx-new-mail', account, entries: top });
+    if (!shownInPage) {
+      for (const e of top) {
+        notify(
+          `gmx|${account}|${e.messageId}|${Date.now()}`,
+          { title: e.from || '新着メール', message: e.title || '(件名なし)', contextMessage: e.summary.slice(0, 120) },
+          settings,
+        );
+      }
+      if (fresh.length > top.length) {
+        notify(
+          `gmx|${account}||${Date.now()}`,
+          { title: '新着メール', message: `ほかに ${fresh.length - top.length} 件の新着があります` },
+          settings,
+        );
+      }
+    }
+  }
+
+  const merged = [...feed.entries.map((e) => e.id), ...(stored || [])];
+  await chrome.storage.local.set({ [key]: [...new Set(merged)].slice(0, MAX_SEEN) });
+  return feed.count;
+}
+
+let running = null;
+
+// 手動の確認 (設定画面) とアラームが重なっても、同じ新着を二重に通知しないよう 1 本にまとめる
+function checkAll(force = false) {
+  running ??= runCheck(force).finally(() => (running = null));
+  return running;
+}
+
+async function runCheck(force) {
+  const s = await getSettings();
+  if (!s.notifyEnabled && !force) return { ok: true, count: 0 };
+  let total = 0;
+  const errors = [];
+  for (const account of parseAccounts(s.accounts)) {
+    try {
+      total += await checkAccount(account, s);
+    } catch (e) {
+      errors.push(`u/${account}: ${e.message}`);
+    }
+  }
+  const error = errors.join(', ');
+  await chrome.action.setBadgeBackgroundColor({ color: error ? '#b91c1c' : s.accent });
+  await chrome.action.setBadgeText({ text: error ? '!' : total > 99 ? '99+' : total ? String(total) : '' });
+  await chrome.action.setTitle({ title: error ? `${APP_NAME}: 取得失敗 (${error})` : `${APP_NAME}: 未読 ${total} 件` });
+  await chrome.storage.local.set({ lastCheck: Date.now(), lastError: error, lastCount: total });
+  return { ok: !error, count: total, error };
+}
+
+async function openMail(account, messageId) {
+  const base = `https://mail.google.com/mail/u/${account}/`;
+  const url = messageId ? `${base}#all/${messageId}` : `${base}#inbox`;
+  const tabs = await chrome.tabs.query({ url: `${base}*` });
+  const tab = tabs[0];
+  if (tab) {
+    await chrome.tabs.update(tab.id, { url, active: true });
+    await chrome.windows.update(tab.windowId, { focused: true });
+  } else {
+    await chrome.tabs.create({ url });
+  }
+}
+
+// ---------- イベント ----------
+
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason === 'update') await chrome.storage.sync.remove(GMX_OBSOLETE);
+  setupAlarm();
+});
+chrome.runtime.onStartup.addListener(setupAlarm);
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === ALARM) checkAll();
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync') return;
+  if (changes.notifyEnabled || changes.intervalMin || changes.accounts) setupAlarm();
+  else if (changes.accent) {
+    // バッジの色だけ合わせる (確認エラーの赤い「!」は残す)
+    chrome.action.getBadgeText({}).then((text) => {
+      if (text !== '!') chrome.action.setBadgeBackgroundColor({ color: changes.accent.newValue || GMX_DEFAULTS.accent });
+    });
+  }
+});
+
+chrome.notifications.onClicked.addListener((id) => {
+  const [prefix, account, messageId] = id.split('|');
+  if (prefix !== 'gmx') return;
+  chrome.notifications.clear(id);
+  if (account !== 'test') openMail(account, messageId);
+});
+
+chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  switch (msg?.type) {
+    case 'gmx-check':
+      checkAll(true).then(sendResponse);
+      return true;
+    case 'gmx-options':
+      chrome.runtime.openOptionsPage();
+      return false;
+    case 'gmx-test':
+      getSettings().then(async (s) => {
+        await sendToGmailTabs({
+          type: 'gmx-new-mail',
+          test: true,
+          entries: [
+            {
+              from: APP_NAME,
+              email: 'test@example.com',
+              title: 'テスト通知です',
+              summary: 'Gmail を開いている間は、新着メールがこのように表示されます。',
+              messageId: '',
+            },
+          ],
+        });
+        notify(`gmx|test||${Date.now()}`, { title: APP_NAME, message: 'テスト通知です。新着メールはこのように表示されます。' }, s);
+        sendResponse({ ok: true });
+      });
+      return true;
+    default:
+      return false;
+  }
+});
