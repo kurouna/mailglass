@@ -1,0 +1,178 @@
+# Chrome ウェブストア登録用の文面
+
+Chrome ウェブストアのデベロッパー ダッシュボードに入力する内容です。説明文はストアでは書式なしのテキストとして表示されるので、コードブロックの中身をそのまま貼り付けてください。
+
+## ストアの掲載情報
+
+### 名前
+
+```
+Mailglass for Gmail
+```
+
+(manifest.json の `name` がそのまま使われます)
+
+### 概要 (132 文字以内)
+
+manifest.json の `description` が使われます。日本語のみの場合は現在の値のままで構いません。
+
+```
+Gmail の見た目を今風に整え、新着メールをデスクトップ通知します。
+```
+
+英語の掲載も用意する場合:
+
+```
+Give Gmail a modern, card-based look, with sender avatars, a command palette, reply popups and new mail notifications.
+```
+
+### カテゴリ
+
+仕事効率化 (Productivity) › ワークフローと計画 (Workflow & Planning)
+
+### 言語
+
+日本語 (英語の掲載情報も追加する場合は English)
+
+### 説明 (日本語)
+
+```
+ブラウザ版 Gmail の見た目を、今どきのカード型 UI に整える拡張機能です。新着メールはポップアップやデスクトップ通知ですぐに知らせます。
+
+Gmail の画面はそのまま使い、見た目を上書きするだけなので、Gmail の機能はすべてそのまま使えます。設定から、いつでも Gmail 本来の見た目に戻せます。
+
+■ 主な機能
+
+・カード型のレイアウト
+左のナビ、メール一覧、本文を、それぞれ角丸のカードとして浮かせて表示します。
+
+・ライト / ダーク対応
+Gmail のテーマ (ライト、ダーク、暗い画像テーマ) を自動で判定して配色を切り替えます。
+
+・差出人アバター
+一覧の各行に、差出人ごとに色の決まった頭文字アバターを表示します。
+
+・見やすい一覧
+差出人、件名、本文の抜粋に文字の大きさと太さで段差を付け、未読や開いているメールがひと目で分かるようにしました。
+
+・アニメーション
+フォルダやメールを選ぶと、選択表示が次の項目へ滑らかに移ります。OS で視差効果を減らしている場合は動きません。
+
+・すっきり表示
+サイドパネルやフッターなど、使う機会の少ない部品を隠してメールに集中できます。
+
+・コマンドパレット
+Ctrl+K (Mac は ⌘K) で、フォルダ、ラベル、メール検索をキーボードだけで選べます。
+
+・返信をポップアップで
+返信、全員に返信、転送を押すと、インラインの入力欄ではなく作成ウィンドウで開きます。保存した返信の下書きも作成ウィンドウで開きます。
+
+・新着メールの通知
+未読数をツールバーのアイコンに表示し、新着メールを画面内のポップアップかデスクトップ通知で知らせます。クリックするとそのメールを開きます。
+
+・アクセントカラー
+ボタンや選択中の項目の色を好きな色に変えられます。
+
+・Gmail の設定画面も見やすく
+全般、ラベル、フィルタなどの設定画面も、ピル型のタブや余白を整えた表で見やすくします。
+
+■ プライバシー
+
+メールの内容を含め、いかなる情報も開発者や第三者のサーバーに送信しません。新着メールの確認は、ログイン中の Google アカウントで Gmail のフィードを Google から直接読み込むだけで、パスワードや OAuth は使いません。広告やアクセス解析もありません。
+
+■ ご注意
+
+・Google Chrome 125 以降が必要です。
+・Gmail の表示言語は日本語か英語を推奨します。
+・Gmail の画面の作りに依存しているため、Gmail 側の更新で見た目が一部崩れることがあります。
+・Gmail は Google LLC の商標です。この拡張機能は Google とは関係のない非公式のツールです。
+
+ソースコード: https://github.com/kurouna/mailglass
+```
+
+### 説明 (English)
+
+```
+Mailglass for Gmail gives the Gmail web app a modern, card-based look and tells you about new mail with popups and desktop notifications.
+
+Gmail itself stays as it is. The extension only changes how it looks, so every Gmail feature keeps working, and you can switch back to Gmail's original look at any time.
+
+FEATURES
+
+- Card layout: the navigation, the message list and the reading pane float as separate rounded cards.
+- Light and dark: detects Gmail's theme (light, dark or a dark image theme) and switches colors to match.
+- Sender avatars: each row gets an initial avatar with a color fixed per sender.
+- Easier-to-read list: sender, subject and snippet differ in size and weight, so unread and open messages stand out.
+- Motion: the highlight slides smoothly to the folder or message you select. Off when your OS is set to reduce motion.
+- Declutter: hides parts you rarely use, such as the side panel and the footer.
+- Command palette: press Ctrl+K (Cmd+K on Mac) to jump to folders and labels or search mail from the keyboard.
+- Replies in a popup: Reply, Reply all and Forward open in a compose window instead of the inline editor, and so do saved reply drafts.
+- New mail notifications: shows the unread count on the toolbar icon and notifies you of new mail with an in-page popup or a desktop notification. Click it to open the message.
+- Accent color: pick your own color for buttons and selected items.
+- Gmail settings: the General, Labels, Filters and other settings tabs get pill tabs and cleaner tables.
+
+PRIVACY
+
+The extension sends no information, including the content of your mail, to the developer or to any third party. New mail is read from Gmail's feed directly from Google with the account you are already signed in to. No passwords, no OAuth, no ads and no analytics.
+
+NOTES
+
+- Requires Google Chrome 125 or later.
+- Gmail displayed in Japanese or English is recommended. The extension's own interface is in Japanese.
+- The styling depends on how the Gmail page is built, so a Gmail update may break parts of the look.
+- Gmail is a trademark of Google LLC. This is an unofficial extension and is not affiliated with Google.
+
+Source code: https://github.com/kurouna/mailglass
+```
+
+### 画像
+
+| 種類 | サイズ | 用意するもの |
+|---|---|---|
+| ストアのアイコン | 128×128 | `icons/128.png` |
+| スクリーンショット | 1280×800 または 640×400 (1〜5 枚) | `docs/` の画像は 975×609 なので、1280×800 で撮り直すか、640×400 に縮小して使う |
+| プロモーション用タイル (小) | 440×280 | 任意 |
+
+## プライバシーへの取り組み (Privacy practices タブ)
+
+### 単一用途の説明
+
+```
+Gmail のウェブ版の見た目と使い勝手を改善し、新着メールを通知します。
+```
+
+```
+Improves the look and usability of the Gmail web app and notifies the user of new mail.
+```
+
+### 権限が必要な理由
+
+| 権限 | 理由 (日本語) | Justification (English) |
+|---|---|---|
+| `alarms` | 新着メールを一定の間隔 (既定は 1 分) で確認するためのタイマーに使います。 | Used as a timer to check for new mail at a regular interval (every minute by default). |
+| `notifications` | 新着メールの差出人と件名をデスクトップ通知で知らせるために使います。 | Used to show desktop notifications with the sender and subject of new mail. |
+| `storage` | 設定、通知済みのメールの識別子 (同じメールを二度通知しないため)、最後に確認した日時を保存するために使います。 | Used to store the settings, the identifiers of messages already notified (to avoid duplicate notifications), and the time of the last check. |
+| ホスト権限 `https://mail.google.com/*` | Gmail の画面に CSS とスクリプトを当てて見た目を変えるため、およびログイン中のアカウントの未読メールのフィード (https://mail.google.com/mail/u/N/feed/atom) を読み込んで新着を確認するために使います。Gmail 以外のサイトにはアクセスしません。 | Used to apply CSS and scripts that restyle the Gmail page, and to read the unread mail feed of the signed-in account (https://mail.google.com/mail/u/N/feed/atom) to check for new mail. No other site is accessed. |
+
+### リモートコード
+
+「いいえ、リモートコードを使用していません」を選びます。すべてのスクリプトは拡張機能のパッケージに含まれています。
+
+### データの使用
+
+収集するデータの種類として、次にチェックを入れます (ブラウザ内で処理するだけで外部には送りませんが、ストアの定義では拡張機能が扱うデータとして申告が必要です)。
+
+- **個人的なコミュニケーション** (Personal communications): 新着通知のために、未読メールの差出人、件名、本文の抜粋を読み込むため
+- **ウェブサイトのコンテンツ** (Website content): Gmail の画面の差出人名やラベル名を読み取って表示を整えるため
+
+次の 3 つの宣言すべてにチェックを入れます。
+
+- 承認されている用途以外で、ユーザーデータを第三者に販売または転送しません
+- 拡張機能の単一用途と関係のない目的で、ユーザーデータを使用または転送しません
+- 信用力の判断や融資の目的で、ユーザーデータを使用または転送しません
+
+### プライバシー ポリシーの URL
+
+```
+https://github.com/kurouna/mailglass/blob/main/PRIVACY.md
+```
