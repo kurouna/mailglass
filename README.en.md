@@ -1,0 +1,104 @@
+# Mailglass for Gmail
+
+[日本語](README.md) | English
+
+A Chrome extension (Manifest V3) that gives the Gmail web app a modern, card-based look and pops up new mail as it arrives.
+
+Gmail itself stays as it is. The extension only layers CSS and a little JavaScript on top, so every Gmail feature keeps working.
+
+![Three-pane card layout with a new mail popup](docs/screenshot-main.png)
+
+![Command palette opened with Ctrl+K](docs/screenshot-palette.png)
+
+<sub>All mail and names in the screenshots are dummy data.</sub>
+
+## Features
+
+- **Card layout**: The navigation, the message list and the reading pane float as separate rounded cards on a calm, solid background.
+- **Light and dark**: Detects Gmail's theme (light, dark, or a dark image theme) and switches colors to match.
+- **Sender avatars**: Each row in the list gets an initial avatar with a color fixed per sender. Hovering over it turns it into a checkbox. In threads, senders without a photo get the same avatar.
+- **Easier-to-read list**: Sender, subject and snippet differ in size and weight. Unread mail has a dot on the left and bold text, and the open message is highlighted. Labels are pills, only starred stars are shown, and the hover actions sit together at the top right.
+- **Motion**: Selecting a folder slides the highlight to the new item, and the highlight in the message list slides to the next message the same way. Rows appear from the top down, and message bodies fade in.
+- **Declutter**: Hides parts you rarely use, such as the side panel and the footer, so you can focus on mail (can be turned off).
+- **Command palette**: Press `Ctrl+K` (`⌘K` on Mac) to jump to folders and labels or search mail from the keyboard.
+- **Replies in a popup**: Reply, Reply all and Forward open in a compose window instead of the inline editor. A thread with a saved reply draft also opens the draft in a compose window (can be turned off).
+- **New mail notifications**: Checks for unread mail every minute (adjustable) and shows the count on the toolbar icon. While you are looking at Gmail it shows a popup on the page; otherwise it sends a desktop notification. Clicking either opens the message.
+- **Accent color**: Pick your own color in the options page.
+- **Settings button**: Adds a button to the left of Gmail's gear icon that opens this extension's options.
+- **Gmail settings pages**: The General, Labels, Filters and other tabs get pill tabs, cleaner controls and tables with more breathing room.
+
+## Requirements
+
+- Google Chrome 125 or later (the CSS uses anchor positioning)
+- Gmail displayed in Japanese or English is recommended
+- The extension's own interface (options page, palette, popups) is in Japanese
+
+## Installation
+
+1. Download or clone this repository.
+
+   ```sh
+   git clone https://github.com/kurouna/mailglass.git
+   ```
+
+2. Open `chrome://extensions` in Chrome and turn on Developer mode at the top right.
+3. Click "Load unpacked" and select this folder.
+4. Reload any open Gmail tabs.
+
+After updating, click the reload button on the extension's card in `chrome://extensions`, then reload Gmail.
+
+### Recommended Gmail settings
+
+- Three panes: Gmail's gear → Reading pane → Right of inbox
+- Row height: Gmail's gear → Density
+
+## Options
+
+Click the extension's toolbar icon, or the button to the left of the gear in Gmail's header, to open the options page.
+
+| Option | What it does |
+|---|---|
+| Restyle Gmail | Turn off to get Gmail's original look back |
+| Accent color | Color of buttons and selected items |
+| Sender avatars / Command palette | Each can be turned on or off |
+| Declutter | Hides the right side panel, storage and terms in the footer, the support button, the Gemini row in compose, the "Inbox" label on every row, unread counts other than the inbox, and the importance markers in the split-pane list. The label list opens and closes from its heading, and thread and message actions appear only on hover |
+| Motion | Slides the folder and message highlights and fades in the list and message bodies. Off when your OS is set to reduce motion |
+| Header | Hide the Gmail logo, Google apps and the Gemini button individually (by default only Google apps is hidden) |
+| Open replies and forwards in a popup | Turn off to use Gmail's inline editor |
+| Check for new mail | Unread badge and notifications |
+| In-page popups | Shown instead of desktop notifications while you are looking at Gmail |
+| Check interval | 1 to 60 minutes |
+| Keep desktop notifications until dismissed | Desktop notifications stay until you close them |
+| Account numbers | To check several accounts, enter e.g. `0,1` (the N in `/mail/u/N/`) |
+
+## How it works
+
+| File | Role |
+|---|---|
+| `manifest.json` | Extension definition |
+| `modern.css` | The styling. Gmail's own elements are styled only under `html.gmx-on` (plus per-option classes such as `gmx-clean`), and the extension's own elements (popups, palette, header button) use classes and IDs starting with `gmx-` |
+| `content.js` | Theme detection, avatars, reply popups, new mail popups, command palette, header settings button |
+| `background.js` | New mail checks (Gmail's Atom feed) and notifications |
+| `options.html` / `options.js` | Options page |
+| `defaults.js` | Default settings |
+
+- New mail is read from `https://mail.google.com/mail/u/N/feed/atom` with the browser's existing sign-in cookies. No OAuth, no passwords, and no data is sent anywhere else.
+- Permissions: `alarms` (periodic checks), `notifications`, `storage` (settings) and `https://mail.google.com/*` only.
+
+## Notes
+
+- The styling depends on Gmail's class names, so a Gmail update may break parts of the look.
+- If you use a Gmail image theme, the background image is replaced by the extension's background.
+- Some detection (stars, parts hidden by Declutter, reply buttons and so on) works only when Gmail is displayed in Japanese or English.
+
+## Changelog
+
+- **1.0.0** (2026-12-20): First stable release under the name "Mailglass for Gmail".
+
+## Trademarks
+
+Gmail is a trademark of Google LLC. This extension is an unofficial tool and is not affiliated with Google.
+
+## License
+
+[Apache License 2.0](LICENSE)
