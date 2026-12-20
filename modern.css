@@ -1119,7 +1119,7 @@ html.gmx-on .r4 button.qR:disabled {
 }
 
 
-/* ---------- ヘッダーの「Mailglass の設定」ボタン (content.js が歯車の左に置く) ----------
+/* ---------- ヘッダーの「Mailglass for Gmail の設定」ボタン (content.js が歯車の左に置く) ----------
    見た目をオフにしていても出すので、gmx-on に依存させない。色はヘッダーの文字色 (テーマ追従) を使う */
 #gmx-hbtn {
   display: inline-grid;

@@ -308,7 +308,7 @@
     }
   }
 
-  // ---------- ヘッダーの「Mailglass の設定」ボタン ----------
+  // ---------- ヘッダーの「Mailglass for Gmail の設定」ボタン ----------
   // Gmail の設定 (歯車) の左に置く。歯車が見つからないときは何もしない (Gmail の作りが変わっても壊れない)。
   // 見た目を戻す (uiEnabled オフ) ときも設定を開けるよう、ボタンは常に出す。
 
@@ -322,8 +322,8 @@
         id: 'gmx-hbtn',
         type: 'button',
         class: 'gmx-hbtn',
-        'aria-label': 'Mailglass の設定',
-        title: 'Mailglass の設定',
+        'aria-label': 'Mailglass for Gmail の設定',
+        title: 'Mailglass for Gmail の設定',
         onclick: () => alive() && chrome.runtime.sendMessage({ type: 'gmx-options' }),
       },
       icon('layout'),

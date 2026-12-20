@@ -3,7 +3,7 @@
   "name": "Mailglass for Gmail",
   "short_name": "Mailglass",
   "description": "Gmail の見た目を今風に整え、新着メールをデスクトップ通知します。",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "minimum_chrome_version": "125",
   "icons": {
     "16": "icons/16.png",
