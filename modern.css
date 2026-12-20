@@ -1288,8 +1288,8 @@ html.gmx-clean .aeN .nM > .aAw + .yJ:has(.TO.nZ) {
   opacity: 1;
 }
 
-/* ---------- すっきり表示: 作成画面の「メールの内容を説明してください」(Gemini) の欄 ---------- */
-html.gmx-clean [role='dialog'] .LUPmie:has(:is([aria-label*='内容を説明'], [aria-label*='Describe'])) {
+/* ---------- すっきり表示: 作成画面とインラインの返信欄の「メールの内容を説明してください」(Gemini) の欄 ---------- */
+html.gmx-clean .LUPmie:has(:is([aria-label*='内容を説明'], [aria-label*='Describe'])) {
   display: none !important;
 }
 
@@ -1297,6 +1297,19 @@ html.gmx-clean [role='dialog'] .LUPmie:has(:is([aria-label*='内容を説明'], 
 
 html.gmx-hide-logo header a[aria-label='Gmail'] {
   display: none !important;
+}
+
+/* ロゴを隠すと左側が空くので、縦の線をそろえる (ナビを開いているときだけ。畳むと幅が変わる)。
+ * ☰ は左ナビのアイコンの列 (中心 x=46px) に、検索欄の左端は本体のカード (x=280px) にそろえる。
+ * 検索欄の左端 = ヘッダーの左余白 8px + ☰ の入れ物の幅 + 検索欄の入れ物の左余白 10px */
+html.gmx-on.gmx-hide-logo:has(.aeN:not(.bhZ)) header :is([aria-label='メインメニュー'], [aria-label='Main menu']) {
+  margin-left: 14px !important;
+}
+
+html.gmx-on.gmx-hide-logo:has(.aeN:not(.bhZ)) header div:has(> :is([aria-label='メインメニュー'], [aria-label='Main menu'])) {
+  flex: 0 0 262px !important;
+  width: 262px !important;
+  min-width: 262px !important;
 }
 
 html.gmx-hide-apps header :is(a[aria-label='Google アプリ'], a[aria-label='Google apps']) {

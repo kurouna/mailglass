@@ -96,6 +96,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 
 ## Changelog
 
+- **1.1.2** (2026-12-20): Reply pop-out no longer lags or stays inline while Gmail is busy loading. The Gemini prompt box is also hidden in inline replies. When the Gmail logo is hidden, the menu button and the search box line up with the side menu and the message list.
 - **1.1.1** (2026-12-20): Fixed "Hide the Gemini button in the header", which left the Gemini mark visible and did not work in English Gmail.
 - **1.1.0** (2026-12-20): English support. The options page, command palette, popups and notifications follow your browser language (Japanese or English; English for any other language).
 - **1.0.2** (2026-12-20): New icon with the "E" badge shared by the elec series.

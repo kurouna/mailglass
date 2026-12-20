@@ -162,24 +162,33 @@
   // 作成ウィンドウを × (保存して閉じる) で閉じると、下書きがインライン欄としてスレッドに戻るが、
   // そのときは返信の操作もスレッドの切り替えもしていないのでポップアウトしない (閉じてもすぐ開き直さない)。
 
+  // 返信の操作のあと、インライン欄が出るのを待つ時間。初めての返信は Gmail の読み込みで 1〜3 秒以上かかることがある。
+  // スレッドを開いたとき (下書きの有無を見るだけ) は短くして、× で閉じた直後の下書きを開き直さないようにする
   const INTENT_MS = 3000;
+  const REPLY_INTENT_MS = 8000;
   const REPLY_LABEL = /^(返信|全員に返信|転送|Reply|Reply all|Forward)(?=$|[\s(‪])/;
   let replyIntentUntil = 0;
   let intentTimer = 0;
+  let intentPoll = 0;
 
-  function startReplyIntent() {
+  function startReplyIntent(ms = INTENT_MS) {
     if (!settings.popoutReply) return;
-    replyIntentUntil = Date.now() + INTENT_MS;
+    // 返信の操作で延ばした待ち時間を、そのあとのスレッドの描き直しで縮めない
+    const until = Math.max(replyIntentUntil, Date.now() + ms);
+    replyIntentUntil = until;
     root.classList.add('gmx-popping');
     clearTimeout(intentTimer);
-    intentTimer = setTimeout(endReplyIntent, INTENT_MS);
-    // 入力欄が出たらすぐに移したいので、MutationObserver の間引きを待たずに何度か見る
-    for (const ms of [0, 60, 150, 300]) setTimeout(popoutReplies, ms);
+    intentTimer = setTimeout(endReplyIntent, until - Date.now());
+    // 入力欄が出たらすぐに移したいので、待っている間は MutationObserver とは別に 100ms ごとに見る
+    if (!intentPoll) intentPoll = setInterval(popoutReplies, 100);
+    popoutReplies();
   }
 
   function endReplyIntent() {
     replyIntentUntil = 0;
     clearTimeout(intentTimer);
+    clearInterval(intentPoll);
+    intentPoll = 0;
     root.classList.remove('gmx-popping');
   }
 
@@ -193,7 +202,7 @@
   addEventListener(
     'mousedown',
     (e) => {
-      if (e.button === 0 && isReplyTrigger(e.target)) startReplyIntent();
+      if (e.button === 0 && isReplyTrigger(e.target)) startReplyIntent(REPLY_INTENT_MS);
     },
     true,
   );
@@ -204,9 +213,9 @@
       const target = e.target;
       if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key === 'Enter' || e.key === ' ') {
-        if (isReplyTrigger(target)) startReplyIntent(); // フォーカスした返信ボタンをキーで押した場合
+        if (isReplyTrigger(target)) startReplyIntent(REPLY_INTENT_MS); // フォーカスした返信ボタンをキーで押した場合
       } else if (!e.shiftKey && ['r', 'a', 'f'].includes(e.key) && location.hash.includes('/')) {
-        startReplyIntent(); // Gmail のショートカット (スレッド表示中のみ)
+        startReplyIntent(REPLY_INTENT_MS); // Gmail のショートカット (スレッド表示中のみ)
       }
     },
     true,
@@ -353,9 +362,13 @@
 
   let scanTimer = 0;
   // head への <style> 追加 (テーマ切り替え) も拾えるよう、文書全体を見る
+  // 変化が続いている間も 80ms ごとには見る (変化が途切れるのを待つと、Gmail が読み込み中の間ずっと後回しになる)
   new MutationObserver(() => {
-    clearTimeout(scanTimer);
-    scanTimer = setTimeout(scan, 80);
+    if (scanTimer) return;
+    scanTimer = setTimeout(() => {
+      scanTimer = 0;
+      scan();
+    }, 80);
   }).observe(root, { childList: true, subtree: true });
 
   // ---------- 左ナビのラベル一覧の開閉 (すっきり表示) ----------
