@@ -2,6 +2,8 @@
 
 日本語 | [English](README.en.md)
 
+[![X](https://img.shields.io/badge/X-elecxzy-black)](https://x.com/elecxzy)
+
 ブラウザ版 Gmail の見た目を今どきのカード型 UI に整え、新着メールをポップアップで知らせる Chrome 拡張機能です (Manifest V3)。
 
 Gmail の画面はそのまま使い、CSS と少しの JavaScript で上書きするだけなので、Gmail の機能はすべてそのまま使えます。

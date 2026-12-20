@@ -2,6 +2,8 @@
 
 [日本語](README.md) | English
 
+[![X](https://img.shields.io/badge/X-elecxzy-black)](https://x.com/elecxzy)
+
 A Chrome extension (Manifest V3) that gives the Gmail web app a modern, card-based look and pops up new mail as it arrives.
 
 Gmail itself stays as it is. The extension only layers CSS and a little JavaScript on top, so every Gmail feature keeps working.
