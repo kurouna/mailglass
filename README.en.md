@@ -94,6 +94,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 
 ## Changelog
 
+- **1.0.1** (2026-12-20): Added locale files so the Chrome Web Store shows the name and summary in Japanese and English.
 - **1.0.0** (2026-12-20): First stable release under the name "Mailglass for Gmail".
 
 ## Trademarks
