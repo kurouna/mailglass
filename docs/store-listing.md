@@ -32,7 +32,7 @@ Give Gmail a modern, card-based look, with sender avatars, a command palette, re
 
 ### カテゴリ
 
-仕事効率化 (Productivity) › ワークフローと計画 (Workflow & Planning)
+仕事効率化 (Productivity) › コミュニケーション (Communication)
 
 ### 言語
 
