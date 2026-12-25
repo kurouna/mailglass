@@ -4,22 +4,28 @@
 
 [![X](https://img.shields.io/badge/X-elecxzy-black)](https://x.com/elecxzy)
 
-A Chrome extension (Manifest V3) that gives the Gmail web app a modern, card-based look and pops up new mail as it arrives.
+A Chrome extension (Manifest V3) that makes the Gmail web app easier to use and better to look at.
+
+- **Replies and forwards open in a popup**
+- **Reply, Forward and Snooze are always in view**
+- **A modern look and smoother interface throughout**
 
 Gmail itself stays as it is. The extension only layers CSS and a little JavaScript on top, so every Gmail feature keeps working.
 
 **[Get it on the Chrome Web Store](https://chromewebstore.google.com/detail/boampgidndhkemhcoiapkgphkinddhfa)**
 
+![Replies open in a pop-out window instead of inline](docs/screenshot-reply-en.png)
+
 ![Three-pane card layout with a new mail popup](docs/screenshot-main-en.png)
 
 ![Command palette opened with Ctrl+K](docs/screenshot-palette-en.png)
-
-![Replies open in a pop-out window instead of inline](docs/screenshot-reply-en.png)
 
 <sub>All mail and names in the screenshots are dummy data.</sub>
 
 ## Features
 
+- **Replies in a popup**: Reply, Reply all and Forward open in a compose window instead of the inline editor. A thread with a saved reply draft also opens the draft in a compose window (can be turned off).
+- **Buttons always in view**: Reply, Forward, Snooze, Print and the rest sit in one row at the top right of the message. The row stays in place while you scroll, even in long messages. Reply all also appears when there are several recipients. Snooze is also added next to Reply and Forward at the end of the thread (can be turned off).
 - **Card layout**: The navigation, the message list and the reading pane float as separate rounded cards on a calm, solid background.
 - **Light and dark**: Detects Gmail's theme (light, dark, or a dark image theme) and switches colors to match.
 - **Sender avatars**: Each row in the list gets an initial avatar with a color fixed per sender. Hovering over it turns it into a checkbox. In threads, senders without a photo get the same avatar.
@@ -27,7 +33,6 @@ Gmail itself stays as it is. The extension only layers CSS and a little JavaScri
 - **Motion**: Selecting a folder slides the highlight to the new item, and the highlight in the message list slides to the next message the same way. Rows appear from the top down, and message bodies fade in.
 - **Declutter**: Hides parts you rarely use, such as the side panel and the footer, so you can focus on mail (can be turned off).
 - **Command palette**: Press `Ctrl+K` (`⌘K` on Mac) to jump to folders and labels or search mail from the keyboard.
-- **Replies in a popup**: Reply, Reply all and Forward open in a compose window instead of the inline editor. A thread with a saved reply draft also opens the draft in a compose window (can be turned off).
 - **New mail notifications**: Checks for unread mail every minute (adjustable) and shows the count on the toolbar icon. While you are looking at Gmail it shows a popup on the page; otherwise it sends a desktop notification. Clicking either opens the message.
 - **Accent color**: Pick your own color in the options page.
 - **Settings button**: Adds a button to the left of Gmail's gear icon that opens this extension's options.
@@ -71,10 +76,11 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 | Restyle Gmail | Turn off to get Gmail's original look back |
 | Accent color | Color of buttons and selected items |
 | Sender avatars / Command palette | Each can be turned on or off |
-| Declutter | Hides the right side panel, storage and terms in the footer, the support button, the Gemini row in compose, the "Inbox" label on every row, unread counts other than the inbox, and the importance markers in the split-pane list. The label list opens and closes from its heading, and thread and message actions appear only on hover |
+| Declutter | Hides the right side panel, storage and terms in the footer, the support button, the Gemini row in compose, the "Inbox" label on every row, unread counts other than the inbox, and the importance markers in the split-pane list. The label list opens and closes from its heading |
 | Motion | Slides the folder and message highlights and fades in the list and message bodies. Off when your OS is set to reduce motion |
 | Header | Hide the Gmail logo, Google apps and the Gemini button individually (by default only Google apps is hidden) |
 | Open replies and forwards in a popup | Turn off to use Gmail's inline editor |
+| Keep message buttons in one row at the top | Reply, Forward, Snooze, Print and more are always visible and stay in place while you scroll |
 | Check for new mail | Unread badge and notifications |
 | In-page popups | Shown instead of desktop notifications while you are looking at Gmail |
 | Check interval | 1 to 60 minutes |
@@ -106,6 +112,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 
 ## Changelog
 
+- **1.2.0** (2026-12-26): Reply, Forward, Snooze, Print and the other message buttons now sit in one row at the top right of the message, always visible and pinned while you scroll. Snooze is also added next to Reply and Forward at the end of the thread.
 - **1.1.3** (2026-12-20): Closing a reply window with × and then opening another message no longer pops the closed reply up again. Declutter also hides the Gemini box that appears after you start typing a reply.
 - **1.1.2** (2026-12-20): Reply pop-out no longer lags or stays inline while Gmail is busy loading. The Gemini prompt box is also hidden in inline replies. When the Gmail logo is hidden, the menu button and the search box line up with the side menu and the message list.
 - **1.1.1** (2026-12-20): Fixed "Hide the Gemini button in the header", which left the Gemini mark visible and did not work in English Gmail.

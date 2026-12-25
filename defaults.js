@@ -10,6 +10,7 @@ const GMX_DEFAULTS = {
   hideGemini: false, // ヘッダーの Gemini ボタンを隠す
   palette: true, // Ctrl+K のコマンドパレット
   popoutReply: true, // 返信・転送の入力欄をインラインではなくポップアップで開く
+  threadButtons: true, // 開いているメールの右上に、返信・転送・スヌーズなどのボタンを 1 段にまとめて固定する
   toasts: true, // Gmail のページ内に新着トーストを出す
   notifyEnabled: true, // 新着を確認してデスクトップ通知を出す
   intervalMin: 1, // 新着確認の間隔 (分)

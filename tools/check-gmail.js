@@ -30,17 +30,21 @@
     { name: 'Footer / フッター (本文側)', cls: 'gmx-clean', sel: '.apa :is(.apc, .apO)', probe: '.apa', prop: 'display', value: 'none' },
     { name: 'Support button / サポート', cls: 'gmx-clean', sel: "header :is([aria-label='サポート'], [aria-label='Support'])", probe: "header :is([aria-label*='サポート'], [aria-label*='Support'])", prop: 'display', value: 'none', slot: true },
     { name: 'Important mark / 重要マーク', cls: 'gmx-clean', sel: 'tr.zA:not(:hover) td.WA', probe: 'tr.zA', prop: 'opacity', value: '0' },
-    { name: 'Toolbar / ツールバー', cls: 'gmx-clean', sel: '.G-atb .T-I', probe: '.G-atb', prop: 'opacity', value: '0.72' },
+    { name: 'Toolbar / ツールバー', cls: 'gmx-clean', sel: '.G-atb .T-I', probe: '.G-atb', prop: 'opacity', value: '0.72', skipIf: 'gmx-thread' },
     { name: '"Inbox" chip / 受信トレイのラベル', cls: 'gmx-clean', sel: "tr.zA .ar.as:has(> .at:is([title='受信トレイ'], [title='Inbox']))", probe: "tr.zA .at:is([title='受信トレイ'], [title='Inbox'])", prop: 'display', value: 'none' },
     { name: 'Unread counts / 未読数 (受信トレイ以外)', cls: 'gmx-clean', sel: ".aeN .TO:not(:has(a[href$='#inbox'])) .bsU", probe: '.aeN .bsU', prop: 'display', value: 'none' },
     { name: 'Pager / ページ送り', cls: 'gmx-clean', sel: '.Dj', probe: '.Dj', prop: 'fontSize', value: '12px' },
-    { name: 'Thread tools / スレッドの印刷等', cls: 'gmx-clean', sel: '.byY:not(:hover) .hj', probe: '.byY .hj', prop: 'opacity', value: '0' },
-    { name: 'Message actions / メールの操作', cls: 'gmx-clean', sel: ".hx [role='listitem']:not(:hover):not(:focus-within) td.gH.acX", probe: ".hx [role='listitem'] td.gH", prop: 'opacity', value: '0' },
     { name: 'Folded labels / ラベル一覧を畳む', cls: 'gmx-clean', sel: '.aeN .nM > .aAw + .yJ:not(:has(.TO.nZ))', probe: '.aeN .aAw', prop: 'height', value: '0px', skipIf: 'gmx-labels-open' },
     { name: 'Compose AI box / 作成・返信欄の Gemini 欄', cls: 'gmx-clean', sel: ".LUPmie:has(:is([aria-label*='内容を説明'], [aria-label*='変更内容を記述'], [aria-label*='Describe']))", probe: ":is([role='dialog'], td.I5) :is([aria-label*='内容を説明'], [aria-label*='変更内容を記述'], [aria-label*='Describe'])", prop: 'display', value: 'none' },
     { name: 'Gmail logo / ロゴ', cls: 'gmx-hide-logo', sel: "header a[aria-label='Gmail']", probe: "header a[href*='#inbox']", prop: 'display', value: 'none', slot: true },
     { name: 'Google apps / Google アプリ', cls: 'gmx-hide-apps', sel: "header :is(a[aria-label='Google アプリ'], a[aria-label='Google apps'])", probe: "header a[href*='/about/products'], header a[aria-label*='Google アプリ'], header a[aria-label*='Google apps']", prop: 'display', value: 'none', slot: true },
     { name: 'Gemini button / Gemini ボタン', cls: 'gmx-hide-gemini', sel: "header button[aria-label*='Gemini']", probe: "header button[aria-label*='Gemini']", prop: 'display', value: 'none', slot: true },
+    // メール右上に 1 段にまとめたボタン。display: none なら、押す先の Gmail のボタンが見つかっていない
+    { name: 'Subject tools / 件名の右のボタン (1 段にまとめる)', cls: 'gmx-onerow', sel: '.byY .hj', probe: '.byY .hj', prop: 'display', value: 'none' },
+    { name: 'Pinned header / 差出人の行の固定', cls: 'gmx-onerow', sel: ".hx [role='listitem'] .gE.iv.gt", probe: ".hx [role='listitem']", prop: 'position', value: 'sticky' },
+    { name: 'Forward button / 右上の転送', cls: 'gmx-thread', sel: ".gmx-tbtns [data-gmx-act='forward']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
+    { name: 'Snooze button / 右上のスヌーズ', cls: 'gmx-thread', sel: ".gmx-tbtns [data-gmx-act='snooze']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
+    { name: 'Snooze at the end / 末尾のスヌーズ', cls: 'gmx-thread', sel: '.gmx-tail', probe: '.gmx-onerow .amn .ams', prop: 'display', value: 'flex' },
   ];
 
   const CONTROLS = 'button, a, [role="button"]';

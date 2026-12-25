@@ -21,13 +21,13 @@ Mailglass for Gmail
 日本語 (`_locales/ja/messages.json`):
 
 ```
-Gmail の見た目を今風に整え、新着メールをデスクトップ通知します。
+返信・転送をポップアップで開き、返信・転送・スヌーズのボタンを常に表示。Gmail の見た目と使い勝手を今風に整えます。
 ```
 
 英語 (`_locales/en/messages.json`):
 
 ```
-Give Gmail a modern, card-based look, with sender avatars, a command palette, reply popups and new mail notifications.
+Replies and forwards open in a popup, Reply, Forward and Snooze stay in view, and Gmail gets a cleaner, modern look.
 ```
 
 ### カテゴリ
@@ -41,11 +41,23 @@ Give Gmail a modern, card-based look, with sender avatars, a command palette, re
 ### 説明 (日本語)
 
 ```
-ブラウザ版 Gmail の見た目を、今どきのカード型 UI に整える拡張機能です。新着メールはポップアップやデスクトップ通知ですぐに知らせます。
+ブラウザ版 Gmail の使い勝手と見た目を良くする拡張機能です。
+
+・返信、転送がポップアップで開く
+・返信、転送、スヌーズのボタンをいつでも押せる
+・見た目も操作も、今どきの UI に
 
 Gmail の画面はそのまま使い、見た目を上書きするだけなので、Gmail の機能はすべてそのまま使えます。設定から、いつでも Gmail 本来の見た目に戻せます。
 
-■ 主な機能
+■ 1. 返信、転送がポップアップで開く
+
+返信、全員に返信、転送を押すと、スレッドの下の入力欄ではなく、広い作成ウィンドウが自動で開きます。保存した返信の下書きも作成ウィンドウで開きます。
+
+■ 2. 返信、転送、スヌーズのボタンを常に表示
+
+Gmail ではスレッドの末尾やメニューの中にある転送とスヌーズを、返信や印刷などのボタンと一緒にメールの右上へ 1 段にまとめました。長いメールをスクロールしても上端に残るので、いつでもすぐに押せます。宛先が複数のメールでは「全員に返信」も出ます。スレッドの末尾の「返信」「転送」の横にも、スヌーズを足しました。
+
+■ 3. 見た目と使い勝手を今風に
 
 ・カード型のレイアウト
 左のナビ、メール一覧、本文を、それぞれ角丸のカードとして浮かせて表示します。
@@ -67,9 +79,6 @@ Gmail のテーマ (ライト、ダーク、暗い画像テーマ) を自動で�
 
 ・コマンドパレット
 Ctrl+K (Mac は ⌘K) で、フォルダ、ラベル、メール検索をキーボードだけで選べます。
-
-・返信をポップアップで
-返信、全員に返信、転送を押すと、インラインの入力欄ではなく作成ウィンドウで開きます。保存した返信の下書きも作成ウィンドウで開きます。
 
 ・新着メールの通知
 未読数をツールバーのアイコンに表示し、新着メールを画面内のポップアップかデスクトップ通知で知らせます。クリックするとそのメールを開きます。
@@ -98,11 +107,23 @@ Ctrl+K (Mac は ⌘K) で、フォルダ、ラベル、メール検索をキー�
 ### 説明 (English)
 
 ```
-Mailglass for Gmail gives the Gmail web app a modern, card-based look and tells you about new mail with popups and desktop notifications.
+Mailglass for Gmail makes the Gmail web app easier to use and better to look at.
+
+- Replies and forwards open in a popup
+- Reply, Forward and Snooze are always within reach
+- A modern look and smoother interface throughout
 
 Gmail itself stays as it is. The extension only changes how it looks, so every Gmail feature keeps working, and you can switch back to Gmail's original look at any time.
 
-FEATURES
+1. REPLIES AND FORWARDS OPEN IN A POPUP
+
+Reply, Reply all and Forward open in a roomy compose window instead of the inline box below the thread. Saved reply drafts open there too.
+
+2. REPLY, FORWARD AND SNOOZE ALWAYS IN VIEW
+
+Gmail keeps Forward and Snooze at the end of the thread or inside menus. Mailglass puts them in one row at the top right of the message, together with Reply, Print and the rest. The row stays in place while you scroll, so the buttons are always one click away. Reply all also appears when there are several recipients. Snooze also sits next to Reply and Forward at the end of the thread.
+
+3. A MODERN, EASIER INTERFACE
 
 - Card layout: the navigation, the message list and the reading pane float as separate rounded cards.
 - Light and dark: detects Gmail's theme (light, dark or a dark image theme) and switches colors to match.
@@ -111,7 +132,6 @@ FEATURES
 - Motion: the highlight slides smoothly to the folder or message you select. Off when your OS is set to reduce motion.
 - Declutter: hides parts you rarely use, such as the side panel and the footer.
 - Command palette: press Ctrl+K (Cmd+K on Mac) to jump to folders and labels or search mail from the keyboard.
-- Replies in a popup: Reply, Reply all and Forward open in a compose window instead of the inline editor, and so do saved reply drafts.
 - New mail notifications: shows the unread count on the toolbar icon and notifies you of new mail with an in-page popup or a desktop notification. Click it to open the message.
 - Accent color: pick your own color for buttons and selected items.
 - Gmail settings: the General, Labels, Filters and other settings tabs get pill tabs and cleaner tables.
@@ -135,7 +155,7 @@ Source code: https://github.com/kurouna/mailglass
 | 種類 | サイズ | 用意するもの |
 |---|---|---|
 | ストアのアイコン | 128×128 | `docs/store-icon.png` (`icons/128.png` と同じ。元は `docs/store-icon.svg`。elec シリーズ共通の「E」バッジ入り) |
-| スクリーンショット | 1280×800 または 640×400 (1〜5 枚) | 日本語 `docs/screenshot-main.png`、`docs/screenshot-palette.png`、`docs/screenshot-reply.png`。英語 `docs/screenshot-main-en.png`、`docs/screenshot-palette-en.png`、`docs/screenshot-reply-en.png` (どれも 1280×800) |
+| スクリーンショット | 1280×800 または 640×400 (1〜5 枚) | この順に並べます。日本語 `docs/screenshot-reply.png`、`docs/screenshot-main.png`、`docs/screenshot-palette.png`。英語 `docs/screenshot-reply-en.png`、`docs/screenshot-main-en.png`、`docs/screenshot-palette-en.png` (どれも 1280×800) |
 | プロモーション用タイル (小) | 440×280 | 日本語 `docs/promo/small-ja.png`、英語 `docs/promo/small-en.png` |
 | マーキー プロモーション タイル | 1400×560 | 日本語 `docs/promo/marquee-ja.png`、英語 `docs/promo/marquee-en.png` |
 

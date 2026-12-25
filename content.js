@@ -4,6 +4,7 @@
 //  - 新着メールのトーストを表示する
 //  - Ctrl+K (Mac は ⌘K) のコマンドパレットを提供する
 //  - 返信・転送の入力欄をインラインではなくポップアップで開く
+//  - 開いているメールの右上に、返信・転送・スヌーズなどのボタンを 1 段にまとめて固定する
 // Gmail は Trusted Types を強制しているため innerHTML は使わず、DOM API だけで組み立てる。
 (() => {
   if (document.contentType !== 'text/html') return;
@@ -58,6 +59,8 @@
     sliders: 'M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6',
     close: 'M18 6 6 18 M6 6l12 12',
     layout: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18 M9 9h12',
+    replyAll: 'M7 17l-5-5 5-5 M12 17l-5-5 5-5 M22 18v-2a4 4 0 0 0-4-4H7',
+    forward: 'M15 17l5-5-5-5 M4 18v-2a4 4 0 0 1 4-4h16',
   };
 
   function icon(name) {
@@ -247,6 +250,7 @@
     const h2 = [...document.querySelectorAll('h2.hP')].find((el) => el.offsetParent) || null;
     if (h2 === shownThread) return;
     shownThread = h2;
+    root.classList.toggle('gmx-thread', !!h2);
     if (h2) startReplyIntent(); // 保存済みの下書きがあればポップアップへ
   }
 
@@ -331,6 +335,151 @@
     }
   }
 
+  // ---------- メール右上のボタンを 1 段にまとめて固定する ----------
+  // Gmail は件名の右 (印刷・別ウィンドウなど .hj) と差出人の行の右 (返信など td.acX) の 2 段にボタンを分けていて、
+  // 転送はスレッドの末尾、スヌーズは一覧の行か「その他」メニューにしかない。そこで最後のメールの差出人の行に
+  // 「全員に返信・転送・スヌーズ」と .hj のボタンの写しを足し、.hj は隠す。行の固定は CSS (position: sticky)。
+  // 押すと Gmail 自身のボタンを押すだけなので、返信・転送は自動ポップアップにもそのままつながる。
+  // 押す先のボタンが見つからない操作は出さない (全員に返信は宛先が複数のときだけ出る)。
+
+  const THREAD_ACTIONS = [
+    { id: 'replyAll', icon: 'replyAll', key: 'btnReplyAll', find: (box) => pill(box, /^(全員に返信|Reply all)$/) },
+    { id: 'forward', icon: 'forward', key: 'btnForward', find: (box) => pill(box, /^(転送|Forward)$/) },
+    { id: 'snooze', icon: 'clock', key: 'btnSnooze', find: () => snoozeSource() },
+  ];
+  const SNOOZE = /^(スヌーズ|Snooze)$/;
+
+  const nameOf = (el) => (el.getAttribute('data-tooltip') || el.getAttribute('aria-label') || '').trim();
+
+  // スレッド末尾の「全員に返信」「転送」(.ams)
+  function pill(box, label) {
+    return [...box.querySelectorAll('.ams')].find((el) => el.offsetWidth && label.test(el.textContent.trim())) || null;
+  }
+
+  function toolbarButton(label) {
+    return (
+      [...document.querySelectorAll('.G-atb [data-tooltip], .G-atb [aria-label]')].find(
+        (el) => el.offsetParent && label.test(nameOf(el)),
+      ) || null
+    );
+  }
+
+  // スヌーズの押し先。分割表示では、開いているメールの行にあるボタンを使う (ツールバーの操作は、
+  // 一覧でほかのメールにチェックが入っているとそちらに効いてしまう)。全画面表示ではツールバーにある
+  function snoozeSource() {
+    const row = [...document.querySelectorAll('tr.zA.aps')].find((r) => r.offsetParent);
+    if (row) return [...row.querySelectorAll('li[data-tooltip]')].find((el) => SNOOZE.test(nameOf(el))) || null;
+    return toolbarButton(SNOOZE);
+  }
+
+  const visibleMenus = () => [...document.querySelectorAll('[role="menu"]')].filter((m) => m.offsetParent);
+
+  // Gmail はスヌーズの期間のメニューを押し先の近くに出すので、押したボタンの下 (入りきらなければ上) へ移す
+  function moveMenuTo(btn, before, source, attempt = 0) {
+    const menu = visibleMenus().find((m) => !before.has(m));
+    // 初めて開くときは Gmail の読み込みで 0.3 秒ほどかかる
+    if (!menu && attempt < 80) return setTimeout(() => moveMenuTo(btn, before, source, attempt + 1), 25);
+    // 行がカーソルの乗った表示のまま残らないようにする
+    source.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, view: window, relatedTarget: document.body }));
+    if (!menu) return;
+    const b = btn.getBoundingClientRect();
+    const m = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(b.left, innerWidth - m.width - 8))}px`;
+    const below = b.bottom + 4;
+    menu.style.top = `${below + m.height + 8 <= innerHeight ? below : Math.max(8, b.top - m.height - 4)}px`;
+  }
+
+  // スレッド末尾のボタンを押すと Gmail はスレッドを末尾まで送るので、
+  // 作成ウィンドウに移ったら (インラインに残らなかったら) 読んでいた位置に戻す
+  function keepScroll(box) {
+    if (!settings.popoutReply) return;
+    let scroller = box;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (!scroller) return;
+    const top = scroller.scrollTop;
+    const check = () => {
+      if (root.classList.contains('gmx-popping')) return setTimeout(check, 100);
+      const inline = [...box.querySelectorAll('td.I5')].some((el) => el.offsetWidth && !el.closest('[role="dialog"]'));
+      if (!inline) scroller.scrollTop = top;
+    };
+    setTimeout(check, 100);
+  }
+
+  function runThreadAction(action, btn) {
+    const box = btn.closest('.iY') || btn.closest('[role="main"]');
+    const target = box && action.find(box);
+    if (!target) return;
+    if (action.id === 'snooze') {
+      const before = new Set(visibleMenus());
+      // 行のボタンは隠れているので、カーソルが乗ったことにしてから押す (メニューの位置が決まらず画面の左上に出るため)
+      target.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, view: window }));
+      press(target);
+      moveMenuTo(btn, before, target);
+    } else {
+      keepScroll(box);
+      press(target);
+    }
+  }
+
+  const REPLY_BUTTON = /^(返信|全員に返信|Reply|Reply all)$/;
+
+  function threadButton(id, label, iconEl, onclick) {
+    return h('button', { type: 'button', 'data-gmx-act': id, title: label, 'aria-label': label, onclick }, iconEl);
+  }
+
+  // スレッド末尾の「返信」「転送」の並びにもスヌーズを足す
+  function ensureTailSnooze(box) {
+    const last = box && [...box.querySelectorAll('.amn .ams')].filter((el) => el.offsetWidth).pop();
+    for (const old of document.querySelectorAll('.gmx-tail')) if (!last || old.parentElement !== last.parentElement) old.remove();
+    if (!last) return;
+    const action = THREAD_ACTIONS.find((a) => a.id === 'snooze');
+    let btn = last.parentElement.querySelector('.gmx-tail');
+    if (!btn) {
+      const label = t(action.key);
+      btn = h('button', { type: 'button', class: 'gmx-tail', onclick: () => runThreadAction(action, btn) }, icon(action.icon), label);
+      last.after(btn);
+    }
+    const hide = !action.find(box);
+    if (btn.hidden !== hide) btn.hidden = hide;
+  }
+
+  function ensureThreadButtons() {
+    const on = settings.uiEnabled && settings.threadButtons;
+    const box = (on && shownThread?.closest('.iY')) || null;
+    ensureTailSnooze(box);
+    // 最後に開いているメールの差出人の行
+    const cell = box ? [...box.querySelectorAll('td.gH.acX')].filter((el) => el.offsetWidth).pop() : null;
+    const reply = cell && [...cell.children].find((el) => [...el.querySelectorAll('button')].some((b) => REPLY_BUTTON.test(nameOf(b))));
+    for (const old of document.querySelectorAll('.gmx-tbtns')) if (!reply || old.parentElement !== cell) old.remove();
+    root.classList.toggle('gmx-onerow', !!reply);
+    if (!reply) return;
+
+    // 件名の右の Gmail のボタン (翻訳は後から出ることがあるので、顔ぶれが変わったら作り直す)
+    const tools = [...(shownThread.closest('.byY')?.querySelectorAll('.hj button') || [])].filter((b) => nameOf(b) && b.querySelector('svg'));
+    const sig = tools.map(nameOf).join('|');
+    let group = cell.querySelector('.gmx-tbtns');
+    if (group?.dataset.sig !== sig) {
+      group?.remove();
+      group = h('div', { class: 'gmx-tbtns', 'data-sig': sig });
+      // 差出人の行はクリックするとメールが畳まれるので、ボタンの操作を行に伝えない
+      for (const type of ['mousedown', 'mouseup', 'click', 'keydown']) group.addEventListener(type, (e) => e.stopPropagation());
+      for (const action of THREAD_ACTIONS) {
+        const btn = threadButton(action.id, t(action.key), icon(action.icon), () => runThreadAction(action, btn));
+        group.append(btn);
+      }
+      for (const tool of tools) {
+        group.append(threadButton('tool', nameOf(tool), tool.querySelector('svg').cloneNode(true), () => press(tool)));
+      }
+      reply.after(group);
+    }
+    const nativeReplyAll = [...reply.querySelectorAll('button')].some((b) => /^(全員に返信|Reply all)$/.test(nameOf(b)));
+    for (const action of THREAD_ACTIONS) {
+      const btn = group.querySelector(`[data-gmx-act="${action.id}"]`);
+      const hide = !action.find(box) || (action.id === 'replyAll' && nativeReplyAll);
+      if (btn.hidden !== hide) btn.hidden = hide;
+    }
+  }
+
   // ---------- ヘッダーの「Mailglass for Gmail の設定」ボタン ----------
   // Gmail の設定 (歯車) の左に置く。歯車が見つからないときは何もしない (Gmail の作りが変わっても壊れない)。
   // 見た目を戻す (uiEnabled オフ) ときも設定を開けるよう、ボタンは常に出す。
@@ -361,6 +510,7 @@
     scanThreadAvatars();
     markOpenRow();
     watchThread();
+    ensureThreadButtons();
     popoutReplies();
   }
 

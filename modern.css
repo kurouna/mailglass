@@ -1199,7 +1199,8 @@ html.gmx-clean .G-atb .T-I {
   transition: opacity 0.14s var(--gmx-ease), background 0.14s var(--gmx-ease);
 }
 
-html.gmx-clean .G-atb:hover .T-I {
+html.gmx-clean .G-atb:hover .T-I,
+html.gmx-clean.gmx-thread .G-atb .T-I {
   opacity: 1;
 }
 
@@ -1220,26 +1221,6 @@ html.gmx-clean .Dj {
   font-size: 12px !important;
   color: var(--gmx-muted) !important;
   opacity: 0.8;
-}
-
-/* ---------- すっきり表示: 操作ボタンはカーソルを乗せたときだけ ---------- */
-
-/* スレッド上部の印刷・別ウィンドウ */
-html.gmx-clean .byY .hj {
-  transition: opacity 0.16s var(--gmx-ease);
-}
-
-html.gmx-clean .byY:not(:hover) .hj {
-  opacity: 0;
-}
-
-/* 各メールの星・リアクション・返信・メニュー */
-html.gmx-clean .hx [role='listitem'] td.gH.acX {
-  transition: opacity 0.16s var(--gmx-ease);
-}
-
-html.gmx-clean .hx [role='listitem']:not(:hover):not(:focus-within) td.gH.acX {
-  opacity: 0;
 }
 
 /* ---------- すっきり表示: ラベル一覧を畳む (見出しのクリックで開閉、content.js) ---------- */
@@ -1750,4 +1731,92 @@ html.gmx-popping .gA.gt:has(td.I5) {
   overflow: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+/* ================= メール右上のボタンを 1 段にまとめて固定する (content.js) =================
+ * content.js が差出人の行にボタン (.gmx-tbtns) を足せたときだけ html に gmx-onerow を付ける。
+ * ボタンの大きさと間隔は Gmail のもの (40px 角) にそろえる */
+
+html.gmx-onerow .byY .hj {
+  display: none !important;
+}
+
+/* 差出人の行は、そのメールを読んでいる間ずっと上端に残る */
+html.gmx-onerow .hx [role='listitem'] .gE.iv.gt {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-bottom: 6px;
+  background: var(--gmx-surface);
+  box-shadow: 0 1px 0 var(--gmx-line);
+}
+
+.gmx-tbtns {
+  display: flex;
+  flex: none;
+}
+
+.gmx-tbtns button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 -4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #444746;
+  cursor: pointer;
+  transition: background 0.14s var(--gmx-ease);
+}
+
+.gmx-tbtns button:hover {
+  background: var(--gmx-hover);
+}
+
+.gmx-tbtns button:focus-visible {
+  outline: 2px solid var(--gmx-accent);
+  outline-offset: -3px;
+}
+
+.gmx-tbtns button[hidden] {
+  display: none;
+}
+
+/* スレッド末尾の「返信」「転送」の並びに足すスヌーズ。転送ボタンと同じ見た目にする */
+.gmx-tail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0 8px 0 0;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gmx-surface-2);
+  box-shadow: inset 0 0 0 1px var(--gmx-line);
+  color: var(--gmx-text);
+  font: 600 14px/1 var(--gmx-font);
+  font-feature-settings: 'palt';
+  cursor: pointer;
+  transition: filter 0.14s var(--gmx-ease), scale 0.1s var(--gmx-ease);
+}
+
+.gmx-tail:hover {
+  filter: brightness(0.97);
+}
+
+html.gmx-motion .gmx-tail:active {
+  scale: 0.98;
+}
+
+.gmx-tail:focus-visible {
+  outline: 2px solid var(--gmx-accent);
+  outline-offset: 2px;
+}
+
+.gmx-tail[hidden] {
+  display: none;
 }
