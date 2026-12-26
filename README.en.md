@@ -16,6 +16,8 @@ Gmail itself stays as it is. The extension only layers CSS and a little JavaScri
 
 ![Replies open in a pop-out window instead of inline](docs/screenshot-reply-en.png)
 
+![Reply, Forward, Snooze and other buttons always in view at the top right of the message](docs/screenshot-buttons-en.png)
+
 ![Three-pane card layout with a new mail popup](docs/screenshot-main-en.png)
 
 ![Command palette opened with Ctrl+K](docs/screenshot-palette-en.png)

@@ -16,6 +16,8 @@ Gmail の画面はそのまま使い、CSS と少しの JavaScript で上書き�
 
 ![返信を押すと、インラインではなく作成ウィンドウで開く](docs/screenshot-reply.png)
 
+![返信・転送・スヌーズなどのボタンをメールの右上に常に表示](docs/screenshot-buttons.png)
+
 ![3 ペインのカード型レイアウトと新着のポップアップ](docs/screenshot-main.png)
 
 ![Ctrl+K のコマンドパレット](docs/screenshot-palette.png)
