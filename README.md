@@ -95,12 +95,13 @@ Gmail の画面はそのまま使い、CSS と少しの JavaScript で上書き�
 |---|---|
 | `manifest.json` | 拡張機能の定義 |
 | `modern.css` | 見た目の上書き。Gmail の見た目は `html.gmx-on` (設定ごとに `gmx-clean` などの別クラス) 配下に限定し、拡張機能が自分で置く部品 (ポップアップ、パレット、ヘッダーのボタン) は `gmx-` で始まるクラスや ID で指定 |
-| `content.js` | テーマ判定、アバター、返信のポップアップ、新着のポップアップ、コマンドパレット、ヘッダーの設定ボタン |
+| `content.js` | テーマ判定、アバター、返信のポップアップ、メールの右上と末尾のボタン、新着のポップアップ、コマンドパレット、ヘッダーの設定ボタン |
 | `background.js` | 新着の確認 (Gmail の Atom フィード) と通知 |
 | `options.html` / `options.js` | 設定画面 |
 | `defaults.js` | 設定の既定値 |
 | `_locales/` | 画面の文言と、ストアなどに表示する名前・概要 (日本語・英語) |
 | `tools/check-gmail.js` | 隠す設定などが今の Gmail に効いているかを確かめるスクリプト (拡張機能には含まない) |
+| `tools/screenshot/` | ダミーデータでスクリーンショットを撮る道具 (拡張機能には含まない) |
 
 - 新着の確認は、ログイン済みのブラウザの Cookie で `https://mail.google.com/mail/u/N/feed/atom` を読むだけで、OAuth やパスワードは使いません。データを外部に送ることもありません。詳しくは[プライバシーポリシー](PRIVACY.md)を参照してください。
 - 権限は `alarms` (定期確認)、`notifications` (通知)、`storage` (設定)、`https://mail.google.com/*` のみです。

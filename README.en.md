@@ -95,12 +95,13 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 |---|---|
 | `manifest.json` | Extension definition |
 | `modern.css` | The styling. Gmail's own elements are styled only under `html.gmx-on` (plus per-option classes such as `gmx-clean`), and the extension's own elements (popups, palette, header button) use classes and IDs starting with `gmx-` |
-| `content.js` | Theme detection, avatars, reply popups, new mail popups, command palette, header settings button |
+| `content.js` | Theme detection, avatars, reply popups, message buttons (top right and end of thread), new mail popups, command palette, header settings button |
 | `background.js` | New mail checks (Gmail's Atom feed) and notifications |
 | `options.html` / `options.js` | Options page |
 | `defaults.js` | Default settings |
 | `_locales/` | Interface text, plus the name and summary shown in the store and elsewhere (Japanese and English) |
 | `tools/check-gmail.js` | Script that checks whether the hiding rules still work on the current Gmail (not part of the extension) |
+| `tools/screenshot/` | Tools for taking screenshots with dummy data (not part of the extension) |
 
 - New mail is read from `https://mail.google.com/mail/u/N/feed/atom` with the browser's existing sign-in cookies. No OAuth, no passwords, and no data is sent anywhere else. See the [privacy policy](PRIVACY.md) for details.
 - Permissions: `alarms` (periodic checks), `notifications`, `storage` (settings) and `https://mail.google.com/*` only.
