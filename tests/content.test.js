@@ -30,7 +30,7 @@ describe('content.js', { concurrency: 6 }, () => {
         <header role="banner"><div><div><a class="FH" role="button">gear</a></div></div></header>
         <div class="aeN"><div class="nM"><div class="aAw"><span class="aAv">ラベル</span></div><div class="yJ"><a href="#label/Work%2FTokyo">Work/Tokyo</a></div></div></div>
         <div class="Nr Nm"><div class="Nu"><table><tbody>
-          <tr class="zA aps"><td class="oZ-x3">c</td><td class="yX"><div class="yW"><span email="ken@example.com" name="【田中】 健">田中</span></div></td><td><li data-tooltip="スヌーズ">z</li></td></tr>
+          <tr class="zA aps"><td class="oZ-x3">c</td><td class="yX"><div class="yW"><span email="ken@example.com" name="【田中】 健">田中</span></div></td><td><li data-tooltip="アーカイブ" data-id="row-archive">a</li><li data-tooltip="スヌーズ" data-id="row-snooze">z</li></td></tr>
         </tbody></table></div></div>
         <div id="pane" class="Nu" style="height:300px;overflow-y:auto"></div>
       </div>`),
@@ -38,7 +38,7 @@ describe('content.js', { concurrency: 6 }, () => {
     const pane = document.getElementById('pane');
     pane.append(__thread('件名 1'));
     document.addEventListener('click', (e) => {
-      const b = e.target.closest('.hj button, .ams, .more, [role=menuitem]');
+      const b = e.target.closest('.hj button, .ams, .more, [role=menuitem], tr.zA li, .G-atb [data-tooltip]');
       if (b?.matches('.ams') && window.__removeTail) document.querySelector('.amn').remove(); // Gmail は返信や転送を始めると末尾のボタンを外す
       if (b) __pressed.push(b.dataset.id || b.getAttribute('aria-label') || b.textContent.trim());
     });
@@ -165,6 +165,40 @@ describe('content.js', { concurrency: 6 }, () => {
     assert.deepEqual(r, ['転送']);
   });
 
+  test('アーカイブとスヌーズを右上と末尾に置き、開いているメールの行のボタンを押す', async (t) => {
+    const page = await gmail(t);
+    const r = await page.run(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const tail = [...document.querySelectorAll('.amn .gmx-tail')];
+      const top = document.querySelector('.gmx-tbtns [data-gmx-act="archive"]');
+      const names = [tail.map((b) => b.textContent), top.title, top.hidden];
+      top.click();
+      top.click(); // 続けて押しても、次に開いたメールまでアーカイブしない
+      await wait(700);
+      tail[0].click();
+      return { names, pressed: __pressed };
+    });
+    assert.deepEqual(r, { names: [['アーカイブ', 'スヌーズ'], 'アーカイブ', false], pressed: ['row-archive', 'row-archive'] });
+  });
+
+  test('一覧が見えていて開いているメールの行がないときは、チェックした行に効くツールバーを使わない', async (t) => {
+    const page = await gmail(t);
+    const r = await page.run(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const hidden = () => [...document.querySelectorAll('.gmx-tbtns [data-gmx-act="archive"], .gmx-tbtns [data-gmx-act="snooze"], .gmx-tail')].map((b) => b.hidden);
+      document.body.insertAdjacentHTML('afterbegin', '<div class="G-atb"><div data-tooltip="アーカイブ" data-id="bar-archive">A</div><div data-tooltip="スヌーズ">S</div></div>');
+      document.querySelector('tr.zA').classList.remove('aps');
+      await wait(200);
+      const split = hidden();
+      document.querySelector('.Nr').remove(); // 全画面表示: ツールバーは開いているメールに効く
+      await wait(200);
+      const full = hidden();
+      document.querySelector('.gmx-tbtns [data-gmx-act="archive"]').click();
+      return { split, full, pressed: __pressed };
+    });
+    assert.deepEqual(r, { split: [true, true, true, true], full: [false, false, false, false], pressed: ['bar-archive'] });
+  });
+
   test('転送を押した後に別のメールへ移っても、読んでいる位置を動かさない', async (t) => {
     const page = await gmail(t);
     await settle(page);
@@ -230,7 +264,7 @@ describe('content.js', { concurrency: 6 }, () => {
       document.getElementById('pane').replaceChildren(__thread('件名 2'));
       document.getElementById('gmx-hbtn').remove();
       await new Promise((r) => setTimeout(r, 200));
-      const text = [document.querySelector('.gmx-tail').textContent, document.querySelector('[data-gmx-act="forward"]').title, document.getElementById('gmx-hbtn').title];
+      const text = [[...document.querySelectorAll('.gmx-tail')].pop().textContent, document.querySelector('[data-gmx-act="forward"]').title, document.getElementById('gmx-hbtn').title];
       document.querySelector('.aAw').click();
       return { text, labels: document.documentElement.classList.contains('gmx-labels-open') };
     });

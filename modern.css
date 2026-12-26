@@ -1789,7 +1789,7 @@ html.gmx-onerow .hx [role='listitem'] .gE.iv.gt {
   display: none;
 }
 
-/* スレッド末尾の「返信」「転送」の並びに足すスヌーズ。転送ボタンと同じ見た目にする */
+/* スレッド末尾の「返信」「転送」の並びに足すアーカイブとスヌーズ。転送ボタンと同じ見た目にする */
 .gmx-tail {
   display: flex;
   flex: none;

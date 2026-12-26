@@ -21,13 +21,13 @@ Mailglass for Gmail
 日本語 (`_locales/ja/messages.json`):
 
 ```
-返信・転送をポップアップで開き、返信・転送・スヌーズのボタンを常に表示。Gmail の見た目と使い勝手を今風に整えます。
+返信・転送をポップアップで開き、返信・転送・アーカイブ・スヌーズのボタンを常に表示。Gmail の見た目と使い勝手を今風に整えます。
 ```
 
 英語 (`_locales/en/messages.json`):
 
 ```
-Replies and forwards open in a popup, Reply, Forward and Snooze stay in view, and Gmail gets a cleaner, modern look.
+Replies and forwards open in a popup, Reply, Forward, Archive and Snooze stay in view, and Gmail gets a cleaner, modern look.
 ```
 
 ### カテゴリ
@@ -44,7 +44,7 @@ Replies and forwards open in a popup, Reply, Forward and Snooze stay in view, an
 ブラウザ版 Gmail の使い勝手と見た目を良くする拡張機能です。
 
 ・返信、転送がポップアップで開く
-・返信、転送、スヌーズのボタンをいつでも押せる
+・返信、転送、アーカイブ、スヌーズのボタンをいつでも押せる
 ・見た目も操作も、今どきの UI に
 
 Gmail の画面はそのまま使い、見た目を上書きするだけなので、Gmail の機能はすべてそのまま使えます。設定から、いつでも Gmail 本来の見た目に戻せます。
@@ -53,9 +53,9 @@ Gmail の画面はそのまま使い、見た目を上書きするだけなの�
 
 返信、全員に返信、転送を押すと、スレッドの下の入力欄ではなく、広い作成ウィンドウが自動で開きます。保存した返信の下書きも作成ウィンドウで開きます。
 
-■ 2. 返信、転送、スヌーズのボタンを常に表示
+■ 2. 返信、転送、アーカイブ、スヌーズのボタンを常に表示
 
-Gmail ではスレッドの末尾やメニューの中にある転送とスヌーズを、返信や印刷などのボタンと一緒にメールの右上へ 1 段にまとめました。長いメールをスクロールしても上端に残るので、いつでもすぐに押せます。宛先が複数のメールでは「全員に返信」も出ます。スレッドの末尾の「返信」「転送」の横にも、スヌーズを足しました。
+Gmail ではスレッドの末尾や一覧、メニューの中に分かれている転送、アーカイブ、スヌーズを、返信や印刷などのボタンと一緒にメールの右上へ 1 段にまとめました。長いメールをスクロールしても上端に残るので、いつでもすぐに押せます。宛先が複数のメールでは「全員に返信」も出ます。スレッドの末尾の「返信」「転送」の横にも、アーカイブとスヌーズを足しました。
 
 ■ 3. 見た目と使い勝手を今風に
 
@@ -110,7 +110,7 @@ Ctrl+K (Mac は ⌘K) で、フォルダ、ラベル、メール検索をキー�
 Mailglass for Gmail makes the Gmail web app easier to use and better to look at.
 
 - Replies and forwards open in a popup
-- Reply, Forward and Snooze are always within reach
+- Reply, Forward, Archive and Snooze are always within reach
 - A modern look and smoother interface throughout
 
 Gmail itself stays as it is. The extension only changes how it looks, so every Gmail feature keeps working, and you can switch back to Gmail's original look at any time.
@@ -119,9 +119,9 @@ Gmail itself stays as it is. The extension only changes how it looks, so every G
 
 Reply, Reply all and Forward open in a roomy compose window instead of the inline box below the thread. Saved reply drafts open there too.
 
-2. REPLY, FORWARD AND SNOOZE ALWAYS IN VIEW
+2. REPLY, FORWARD, ARCHIVE AND SNOOZE ALWAYS IN VIEW
 
-Gmail keeps Forward and Snooze at the end of the thread or inside menus. Mailglass puts them in one row at the top right of the message, together with Reply, Print and the rest. The row stays in place while you scroll, so the buttons are always one click away. Reply all also appears when there are several recipients. Snooze also sits next to Reply and Forward at the end of the thread.
+Gmail spreads Forward, Archive and Snooze across the end of the thread, the message list and menus. Mailglass puts them in one row at the top right of the message, together with Reply, Print and the rest. The row stays in place while you scroll, so the buttons are always one click away. Reply all also appears when there are several recipients. Archive and Snooze also sit next to Reply and Forward at the end of the thread.
 
 3. A MODERN, EASIER INTERFACE
 

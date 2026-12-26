@@ -4,7 +4,7 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Replies and forwards open in a popup, Reply, Forward and Snooze stay in view, and Gmail gets a cleaner, modern look.",
+    "message": "Replies and forwards open in a popup, Reply, Forward, Archive and Snooze stay in view, and Gmail gets a cleaner, modern look.",
     "description": "Extension summary (up to 132 characters)"
   },
   "htmlLang": {
@@ -226,13 +226,16 @@
     "message": "Keep message buttons in one row at the top"
   },
   "optThreadButtonsHint": {
-    "message": "Reply, Forward, Snooze, Print and more are always visible and stay in place while you scroll"
+    "message": "Reply, Forward, Archive, Snooze, Print and more are always visible and stay in place while you scroll"
   },
   "btnReplyAll": {
     "message": "Reply all"
   },
   "btnForward": {
     "message": "Forward"
+  },
+  "btnArchive": {
+    "message": "Archive"
   },
   "btnSnooze": {
     "message": "Snooze"

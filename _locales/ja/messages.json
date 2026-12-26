@@ -4,7 +4,7 @@
     "description": "拡張機能の名前"
   },
   "appDescription": {
-    "message": "返信・転送をポップアップで開き、返信・転送・スヌーズのボタンを常に表示。Gmail の見た目と使い勝手を今風に整えます。",
+    "message": "返信・転送をポップアップで開き、返信・転送・アーカイブ・スヌーズのボタンを常に表示。Gmail の見た目と使い勝手を今風に整えます。",
     "description": "拡張機能の概要 (132 文字以内)"
   },
   "htmlLang": {
@@ -226,13 +226,16 @@
     "message": "メールの右上のボタンを 1 段にまとめて固定する"
   },
   "optThreadButtonsHint": {
-    "message": "返信・転送・スヌーズ・印刷などを常に表示し、スクロールしても上端に残します"
+    "message": "返信・転送・アーカイブ・スヌーズ・印刷などを常に表示し、スクロールしても上端に残します"
   },
   "btnReplyAll": {
     "message": "全員に返信"
   },
   "btnForward": {
     "message": "転送"
+  },
+  "btnArchive": {
+    "message": "アーカイブ"
   },
   "btnSnooze": {
     "message": "スヌーズ"

@@ -4,7 +4,7 @@
 //  - 新着メールのトーストを表示する
 //  - Ctrl+K (Mac は ⌘K) のコマンドパレットを提供する
 //  - 返信・転送の入力欄をインラインではなくポップアップで開く
-//  - 開いているメールの右上に、返信・転送・スヌーズなどのボタンを 1 段にまとめて固定する
+//  - 開いているメールの右上に、返信・転送・アーカイブ・スヌーズなどのボタンを 1 段にまとめて固定する
 // Gmail は Trusted Types を強制しているため innerHTML は使わず、DOM API だけで組み立てる。
 (() => {
   if (document.contentType !== 'text/html') return;
@@ -62,6 +62,7 @@
     close: 'M18 6 6 18 M6 6l12 12',
     layout: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18 M9 9h12',
     replyAll: 'M7 17l-5-5 5-5 M12 17l-5-5 5-5 M22 18v-2a4 4 0 0 0-4-4H7',
+    archive: 'M21 8v13H3V8 M1 3h22v5H1z M10 12h4',
     forward: 'M15 17l5-5-5-5 M4 18v-2a4 4 0 0 1 4-4h16',
   };
 
@@ -172,7 +173,7 @@
   const INTENT_MS = 3000;
   const REPLY_INTENT_MS = 8000;
   // Gmail のボタンの名前。返信ボタンのツールチップには、後ろにショートカットの表記 (U+202A で始まる) が付くことがある
-  const NAMES = { reply: '返信|Reply', replyAll: '全員に返信|Reply all', forward: '転送|Forward', snooze: 'スヌーズ|Snooze' };
+  const NAMES = { reply: '返信|Reply', replyAll: '全員に返信|Reply all', forward: '転送|Forward', archive: 'アーカイブ|Archive', snooze: 'スヌーズ|Snooze' };
   const named = (...keys) => new RegExp(`^(${keys.map((k) => NAMES[k]).join('|')})$`);
   const REPLY_LABEL = new RegExp(`^(${NAMES.reply}|${NAMES.replyAll}|${NAMES.forward})(?=$|[\\s(\\u202a])`);
   let replyIntentUntil = 0;
@@ -343,8 +344,8 @@
 
   // ---------- メール右上のボタンを 1 段にまとめて固定する ----------
   // Gmail は件名の右 (印刷・別ウィンドウなど .hj) と差出人の行の右 (返信など td.acX) の 2 段にボタンを分けていて、
-  // 転送はスレッドの末尾、スヌーズは一覧の行か「その他」メニューにしかない。そこで最後のメールの差出人の行に
-  // 「全員に返信・転送・スヌーズ」と .hj のボタンの写しを足し、.hj は隠す。行の固定は CSS (position: sticky)。
+  // 転送はスレッドの末尾、アーカイブとスヌーズは一覧の行か「その他」メニューにしかない。そこで最後のメールの差出人の行に
+  // 「全員に返信・転送・アーカイブ・スヌーズ」と .hj のボタンの写しを足し、.hj は隠す。行の固定は CSS (position: sticky)。
   // 押すと Gmail 自身のボタンを押すだけなので、返信・転送は自動ポップアップにもそのままつながる。
   // 押す先のボタンが見つからない操作は出さない (全員に返信は宛先が複数のときだけ出る)。
   // 返信や転送を書いている間 (インラインでもポップアップでも)、Gmail は末尾の「転送」などを DOM から外すので、代わりに
@@ -359,9 +360,9 @@
       find: (box) => pill(box, named('replyAll')) || (replyAllThread === shownThread ? messageMenu(box) : null),
     },
     { id: 'forward', icon: 'forward', label: t('btnForward'), name: named('forward'), find: (box) => pill(box, named('forward')) || messageMenu(box) },
-    { id: 'snooze', icon: 'clock', label: t('btnSnooze'), name: named('snooze'), find: () => snoozeSource() },
+    { id: 'archive', icon: 'archive', label: t('btnArchive'), tail: true, find: () => rowButton(named('archive')) },
+    { id: 'snooze', icon: 'clock', label: t('btnSnooze'), tail: true, find: () => rowButton(named('snooze')) },
   ];
-  const SNOOZE = named('snooze');
   const REPLY_BUTTON = named('reply', 'replyAll');
   const MORE = /^(その他|More)/;
   let replyAllThread = null; // 末尾に「全員に返信」が出ていたスレッドの件名
@@ -396,12 +397,14 @@
     );
   }
 
-  // スヌーズの押し先。分割表示では、開いているメールの行にあるボタンを使う (ツールバーの操作は、
-  // 一覧でほかのメールにチェックが入っているとそちらに効いてしまう)。全画面表示ではツールバーにある
-  function snoozeSource() {
-    const row = [...document.querySelectorAll('tr.zA.aps')].find((r) => r.offsetParent);
-    if (row) return [...row.querySelectorAll('li[data-tooltip]')].find((el) => SNOOZE.test(nameOf(el))) || null;
-    return toolbarButton(SNOOZE);
+  // アーカイブとスヌーズの押し先。分割表示では、開いているメールの行にあるボタンを使う。ツールバーの操作は、
+  // 一覧でほかのメールにチェックが入っているとそちらに効くので、一覧が見えている間は使わない。
+  // 全画面表示では一覧がなく、ツールバーが開いているメールに効く
+  function rowButton(label) {
+    const rows = [...document.querySelectorAll('tr.zA')].filter((r) => r.offsetParent);
+    if (!rows.length) return toolbarButton(label);
+    const row = rows.find((r) => r.matches('.aps'));
+    return [...(row?.querySelectorAll('li[data-tooltip]') || [])].find((el) => label.test(nameOf(el))) || null;
   }
 
   const visibleMenus = () => [...document.querySelectorAll('[role="menu"]')].filter((m) => m.offsetParent);
@@ -446,7 +449,7 @@
     setTimeout(check, 100);
   }
 
-  // ダブルクリックの 2 回目は無視する。1 回目で末尾のボタンが外れると、2 回目が「その他」メニューから
+  // ダブルクリックの 2 回目は無視する。1 回目のアーカイブで次のメールが開いてそれも片付けたり、1 回目で末尾のボタンが外れると、2 回目が「その他」メニューから
   // もう一度転送したり、開きかけのメニューを閉じたりするため
   const REPEAT_MS = 600;
   let lastAction = -REPEAT_MS;
@@ -457,14 +460,20 @@
     const box = btn.closest('.iY') || btn.closest('[role="main"]');
     const target = box && action.find(box);
     if (!target) return;
-    if (action.id === 'snooze') {
-      // 行のボタンは隠れているので、カーソルが乗ったことにしてから押す (メニューの位置が決まらず画面の左上に出るため)
+    if (action.tail) {
+      // 行のボタンは隠れているので、カーソルが乗ったことにしてから押す (スヌーズのメニューの位置が決まらず画面の左上に出るため)。
+      // 押した後は、行がカーソルの乗った表示のまま残らないようにする
       target.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, view: window }));
-      openMenu(target, (menu) => {
-        // 行がカーソルの乗った表示のまま残らないようにする
-        target.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, view: window, relatedTarget: document.body }));
-        if (menu) placeMenu(menu, btn);
-      });
+      const leave = () => target.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, view: window, relatedTarget: document.body }));
+      if (action.id === 'snooze') {
+        openMenu(target, (menu) => {
+          leave();
+          if (menu) placeMenu(menu, btn);
+        });
+      } else {
+        press(target);
+        leave();
+      }
       return;
     }
     keepScroll(box);
@@ -482,25 +491,28 @@
     return h('button', { type: 'button', 'data-gmx-act': id, title: label, 'aria-label': label, onclick }, iconEl);
   }
 
-  // スレッド末尾の「返信」「転送」の並びにもスヌーズを足す
-  function ensureTailSnooze(box) {
+  // スレッド末尾の「返信」「転送」の並びにも、アーカイブとスヌーズを足す
+  function ensureTailButtons(box) {
     const last = box && [...box.querySelectorAll('.amn .ams')].filter((el) => el.offsetWidth).pop();
     for (const old of document.querySelectorAll('.gmx-tail')) if (!last || old.parentElement !== last.parentElement) old.remove();
     if (!last) return;
-    const action = THREAD_ACTIONS.find((a) => a.id === 'snooze');
-    let btn = last.parentElement.querySelector('.gmx-tail');
-    if (!btn) {
-      btn = h('button', { type: 'button', class: 'gmx-tail', onclick: () => runThreadAction(action, btn) }, icon(action.icon), action.label);
-      last.after(btn);
+    let prev = last;
+    for (const action of THREAD_ACTIONS.filter((a) => a.tail)) {
+      let btn = last.parentElement.querySelector(`.gmx-tail[data-gmx-act="${action.id}"]`);
+      if (!btn) {
+        btn = h('button', { type: 'button', class: 'gmx-tail', 'data-gmx-act': action.id, onclick: () => runThreadAction(action, btn) }, icon(action.icon), action.label);
+        prev.after(btn);
+      }
+      prev = btn;
+      const hide = !action.find(box);
+      if (btn.hidden !== hide) btn.hidden = hide;
     }
-    const hide = !action.find(box);
-    if (btn.hidden !== hide) btn.hidden = hide;
   }
 
   function ensureThreadButtons() {
     const on = settings.uiEnabled && settings.threadButtons;
     const box = (on && shownThread?.closest('.iY')) || null;
-    ensureTailSnooze(box);
+    ensureTailButtons(box);
     const cell = box && actionCell(box);
     const reply = cell && [...cell.children].find((el) => [...el.querySelectorAll('button')].some((b) => REPLY_BUTTON.test(nameOf(b))));
     for (const old of document.querySelectorAll('.gmx-tbtns')) if (!reply || old.parentElement !== cell) old.remove();
