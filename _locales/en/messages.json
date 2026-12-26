@@ -190,7 +190,7 @@
     "message": "Declutter"
   },
   "optDeclutterHint": {
-    "message": "Hides the side panel on the right, storage and terms, the Support button, the Gemini bar in the compose window, the “Inbox” label on every row, unread counts outside the inbox and importance markers in the split-view list. The label list opens and closes from its heading, and action buttons appear only on hover"
+    "message": "Hides the side panel on the right, storage and terms, the Support button, the Gemini bar in the compose window, the “Inbox” label on every row, unread counts outside the inbox and importance markers in the split-view list. The label list opens and closes from its heading"
   },
   "optMotion": {
     "message": "Animations"

@@ -101,6 +101,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 | `defaults.js` | Default settings |
 | `_locales/` | Interface text, plus the name and summary shown in the store and elsewhere (Japanese and English) |
 | `tools/check-gmail.js` | Script that checks whether the hiding rules still work on the current Gmail (not part of the extension) |
+| `tests/` | Automated tests (`node --test "tests/*.test.js"`; needs Node.js 22+ and Chrome; not part of the extension) |
 | `tools/screenshot/` | Tools for taking screenshots with dummy data (not part of the extension) |
 
 - New mail is read from `https://mail.google.com/mail/u/N/feed/atom` with the browser's existing sign-in cookies. No OAuth, no passwords, and no data is sent anywhere else. See the [privacy policy](PRIVACY.md) for details.
@@ -115,6 +116,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 
 ## Changelog
 
+- **1.2.1** (2026-12-26): Fixed replies started with a keyboard shortcut (r / a / f) not opening in a popup in the split view. Forward at the top right no longer disappears while you are writing a reply or forward. Fixed broken button labels in tabs left open across an extension update. The options page now reflects changes made on other devices and disables settings that have no effect. New mail popups can be opened from the keyboard, and the command palette accepts several words separated by spaces. Also fixed several notification issues.
 - **1.2.0** (2026-12-26): Reply, Forward, Snooze, Print and the other message buttons now sit in one row at the top right of the message, always visible and pinned while you scroll. Snooze is also added next to Reply and Forward at the end of the thread.
 - **1.1.3** (2026-12-20): Closing a reply window with × and then opening another message no longer pops the closed reply up again. Declutter also hides the Gemini box that appears after you start typing a reply.
 - **1.1.2** (2026-12-20): Reply pop-out no longer lags or stays inline while Gmail is busy loading. The Gemini prompt box is also hidden in inline replies. When the Gmail logo is hidden, the menu button and the search box line up with the side menu and the message list.

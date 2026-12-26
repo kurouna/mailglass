@@ -72,6 +72,9 @@
       h2 + label.row {
         border-top: none;
       }
+      label.row:has(:disabled) > * {
+        opacity: 0.45;
+      }
       small {
         display: block;
         color: var(--muted);
@@ -112,6 +115,10 @@
       }
       button:hover {
         background: var(--hover);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
       }
       .actions {
         display: flex;

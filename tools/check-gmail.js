@@ -42,8 +42,8 @@
     // メール右上に 1 段にまとめたボタン。display: none なら、押す先の Gmail のボタンが見つかっていない
     { name: 'Subject tools / 件名の右のボタン (1 段にまとめる)', cls: 'gmx-onerow', sel: '.byY .hj', probe: '.byY .hj', prop: 'display', value: 'none' },
     { name: 'Pinned header / 差出人の行の固定', cls: 'gmx-onerow', sel: ".hx [role='listitem'] .gE.iv.gt", probe: ".hx [role='listitem']", prop: 'position', value: 'sticky' },
-    { name: 'Forward button / 右上の転送', cls: 'gmx-thread', sel: ".gmx-tbtns [data-gmx-act='forward']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
-    { name: 'Snooze button / 右上のスヌーズ', cls: 'gmx-thread', sel: ".gmx-tbtns [data-gmx-act='snooze']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
+    { name: 'Forward button / 右上の転送', cls: 'gmx-onerow', sel: ".gmx-tbtns [data-gmx-act='forward']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
+    { name: 'Snooze button / 右上のスヌーズ', cls: 'gmx-onerow', sel: ".gmx-tbtns [data-gmx-act='snooze']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
     { name: 'Snooze at the end / 末尾のスヌーズ', cls: 'gmx-thread', sel: '.gmx-tail', probe: '.gmx-onerow .amn .ams', prop: 'display', value: 'flex' },
   ];
 

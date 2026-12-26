@@ -98,6 +98,8 @@
   const hide = (el) => el.style.setProperty('display', 'none', 'important');
   const visibleRows = () => [...document.querySelectorAll('tr.zA')].filter(shown);
 
+  const visibleSubject = () => [...document.querySelectorAll('h2.hP')].find(shown);
+
   // 差し替える前の本物の文字列。差し替え後の画面に残っていないかを調べるのに使う
   const real = new Set();
   const remember = (t) => {
@@ -108,14 +110,16 @@
 
   // 既読で下書きではないメールを 1 通開く (未読を開くと既読になってしまうため)
   const open = async () => {
-    const row = visibleRows().filter((r) => !r.matches('.zE') && !/下書き|Draft/.test(r.innerText))[1];
+    const row = visibleRows().filter((r) => !r.matches('.zE') && !r.querySelector('.yW .boq') && r.querySelector('.yW [email]'))[1];
     if (!row) return 'no read mail in the list';
     const cell = row.cells[4] || row;
     const r = cell.getBoundingClientRect();
     for (const type of ['mousedown', 'mouseup', 'click'])
       cell.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: r.x + 9, clientY: r.y + 9, view: window }));
     await wait(4500);
-    return document.querySelector('h2.hP') ? 'opened' : 'not opened';
+    // 一覧の読み込み中に押すと、並びが変わって下書きが開くことがある。中身は触らず × で閉じて、やり直す
+    if ([...document.querySelectorAll('[role=dialog] [g_editable="true"]')].some(shown)) return 'a compose window opened: close it with × and retry';
+    return visibleSubject() ? 'opened' : 'not opened';
   };
 
   const dummyList = () => {

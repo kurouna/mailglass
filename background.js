@@ -12,38 +12,41 @@ async function getSettings() {
   return chrome.storage.sync.get(GMX_DEFAULTS);
 }
 
-function parseAccounts(text) {
-  const list = String(text)
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => /^\d+$/.test(s));
-  return list.length ? [...new Set(list)] : ['0'];
+async function clearBadge() {
+  await chrome.action.setBadgeText({ text: '' });
+  await chrome.action.setTitle({ title: APP_NAME });
 }
 
-async function setupAlarm() {
+// 続けて呼ばれても順番に済ませる (重なると、オフにした後で先の呼び出しがアラームを作ってしまう)
+let setup = Promise.resolve();
+
+function setupAlarm() {
+  setup = setup.then(resetAlarm, resetAlarm);
+  return setup;
+}
+
+async function resetAlarm() {
   const s = await getSettings();
   await chrome.alarms.clear(ALARM);
-  if (!s.notifyEnabled) {
-    await chrome.action.setBadgeText({ text: '' });
-    await chrome.action.setTitle({ title: APP_NAME });
-    return;
-  }
+  if (!s.notifyEnabled) return clearBadge();
   chrome.alarms.create(ALARM, { periodInMinutes: Math.max(1, Number(s.intervalMin) || 1) });
-  // アラームの初回は 1 周期後なので、今の状態はすぐ取りに行く
-  checkAll();
+  // アラームの初回は 1 周期後なので、今の状態はすぐ取りに行く。
+  // 確認の途中なら、それは変更前の設定で動いているので、終わってからもう一度確認する
+  if (running) running.then(() => checkAll());
+  else checkAll();
 }
 
 // ---------- フィードの解析 (Service Worker には DOMParser がないので正規表現で読む) ----------
 
+const ENTITIES = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
+// 二重に解釈しないよう、1 回の置き換えで済ませる。範囲外の番号は例外になるので、元の文字のまま残す
 function decodeEntities(text) {
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&'); // 二重に解釈しないよう最後に戻す
+  return text.replace(/&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|(lt|gt|quot|apos|amp));/g, (all, hex, dec, name) => {
+    if (name) return ENTITIES[name];
+    const code = hex ? parseInt(hex, 16) : Number(dec);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
 }
 
 function tag(xml, name) {
@@ -124,16 +127,17 @@ async function checkAccount(account, settings) {
     // Gmail を見ている最中でトーストが出たなら、デスクトップ通知は重ねない
     const shownInPage = await sendToGmailTabs({ type: 'gmx-new-mail', account, entries: top });
     if (!shownInPage) {
-      for (const e of top) {
+      // 同じ ID の通知は上書きされるので、messageId が取れなくても重ならないよう番号を付ける
+      for (const [i, e] of top.entries()) {
         notify(
-          `gmx|${account}|${e.messageId}|${Date.now()}`,
+          `gmx|${account}|${e.messageId}|${Date.now()}|${i}`,
           { title: e.from || t('newMail'), message: e.title || t('noSubject'), contextMessage: e.summary.slice(0, 120) },
           settings,
         );
       }
       if (fresh.length > top.length) {
         notify(
-          `gmx|${account}||${Date.now()}`,
+          `gmx|${account}||${Date.now()}|more`,
           { title: t('newMail'), message: t('moreNewMail', String(fresh.length - top.length)) },
           settings,
         );
@@ -167,9 +171,15 @@ async function runCheck(force) {
     }
   }
   const error = errors.join(', ');
-  await chrome.action.setBadgeBackgroundColor({ color: error ? '#b91c1c' : s.accent });
-  await chrome.action.setBadgeText({ text: error ? '!' : total > 99 ? '99+' : total ? String(total) : '' });
-  await chrome.action.setTitle({ title: error ? t('actionTitleError', APP_NAME, error) : t('actionTitleUnread', APP_NAME, String(total)) });
+  // 新着の確認がオフのとき (手動の確認や、確認中にオフにしたとき) は、更新されないバッジを残さない
+  const latest = await getSettings();
+  if (latest.notifyEnabled) {
+    await chrome.action.setBadgeBackgroundColor({ color: error ? '#b91c1c' : latest.accent });
+    await chrome.action.setBadgeText({ text: error ? '!' : total > 99 ? '99+' : total ? String(total) : '' });
+    await chrome.action.setTitle({ title: error ? t('actionTitleError', APP_NAME, error) : t('actionTitleUnread', APP_NAME, String(total)) });
+  } else {
+    await clearBadge();
+  }
   await chrome.storage.local.set({ lastCheck: Date.now(), lastError: error, lastCount: total });
   return { ok: !error, count: total, error };
 }

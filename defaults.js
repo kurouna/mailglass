@@ -18,5 +18,18 @@ const GMX_DEFAULTS = {
   accounts: '0', // 確認するアカウント番号 (/mail/u/N/ の N)。カンマ区切り
 };
 
+// アカウント番号の指定 ("0,1") を配列にする。番号でないものは無視し、何も残らなければ 0 とする
+function parseAccounts(text) {
+  const list = String(text)
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^\d+$/.test(s));
+  return list.length ? [...new Set(list)] : ['0'];
+}
+
+function isMac() {
+  return /Mac|iPhone|iPad/.test(navigator.platform);
+}
+
 // 以前の版にあって今は使わない設定。更新時に消す
 const GMX_OBSOLETE = ['uiColors', 'density'];

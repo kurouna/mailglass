@@ -11,7 +11,7 @@
 
   const root = document.documentElement;
   const SVG = 'http://www.w3.org/2000/svg';
-  const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+  const IS_MAC = isMac();
   const account = (location.pathname.match(/\/mail\/u\/(\d+)/) || [])[1] || '0';
   let settings = { ...GMX_DEFAULTS };
 
@@ -19,7 +19,9 @@
   const alive = () => !!chrome.runtime?.id;
 
   // 画面の文言は言語ファイル (_locales) から読む。ブラウザの表示言語が日本語なら日本語、それ以外は英語。
-  // 拡張機能を再読み込みした後の古いスクリプトでは chrome.i18n が例外を投げるので、キー名で代用する
+  // 拡張機能を再読み込みした後の古いスクリプトでは chrome.i18n が例外を投げるので、キー名で代用する。
+  // Chrome は開いたままのタブに新しいスクリプトを入れないので、更新後もタブを再読み込みするまで古いほうが動き続ける。
+  // その間に描き直す部品の文言は、起動時に読んでおく (THREAD_ACTIONS、HEADER_LABEL)
   const t = (key, ...subs) => {
     try {
       return chrome.i18n.getMessage(key, subs) || key;
@@ -169,7 +171,10 @@
   // スレッドを開いたとき (下書きの有無を見るだけ) は短くして、× で閉じた直後の下書きを開き直さないようにする
   const INTENT_MS = 3000;
   const REPLY_INTENT_MS = 8000;
-  const REPLY_LABEL = /^(返信|全員に返信|転送|Reply|Reply all|Forward)(?=$|[\s(‪])/;
+  // Gmail のボタンの名前。返信ボタンのツールチップには、後ろにショートカットの表記 (U+202A で始まる) が付くことがある
+  const NAMES = { reply: '返信|Reply', replyAll: '全員に返信|Reply all', forward: '転送|Forward', snooze: 'スヌーズ|Snooze' };
+  const named = (...keys) => new RegExp(`^(${keys.map((k) => NAMES[k]).join('|')})$`);
+  const REPLY_LABEL = new RegExp(`^(${NAMES.reply}|${NAMES.replyAll}|${NAMES.forward})(?=$|[\\s(\\u202a])`);
   let replyIntentUntil = 0;
   let intentTimer = 0;
   let intentPoll = 0;
@@ -217,8 +222,9 @@
       if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         if (isReplyTrigger(target)) startReplyIntent(REPLY_INTENT_MS); // フォーカスした返信ボタンをキーで押した場合
-      } else if (!e.shiftKey && ['r', 'a', 'f'].includes(e.key) && location.hash.includes('/')) {
-        startReplyIntent(REPLY_INTENT_MS); // Gmail のショートカット (スレッド表示中のみ)
+      } else if (!e.shiftKey && ['r', 'a', 'f'].includes(e.key) && shownThread?.isConnected) {
+        // Gmail のショートカット (スレッド表示中のみ)。分割表示では URL が変わらないので、件名の有無で見る
+        startReplyIntent(REPLY_INTENT_MS);
       }
     },
     true,
@@ -341,13 +347,24 @@
   // 「全員に返信・転送・スヌーズ」と .hj のボタンの写しを足し、.hj は隠す。行の固定は CSS (position: sticky)。
   // 押すと Gmail 自身のボタンを押すだけなので、返信・転送は自動ポップアップにもそのままつながる。
   // 押す先のボタンが見つからない操作は出さない (全員に返信は宛先が複数のときだけ出る)。
+  // 返信や転送を書いている間 (インラインでもポップアップでも)、Gmail は末尾の「転送」などを DOM から外すので、代わりに
+  // 差出人の行の「その他」メニューから選ぶ。
 
   const THREAD_ACTIONS = [
-    { id: 'replyAll', icon: 'replyAll', key: 'btnReplyAll', find: (box) => pill(box, /^(全員に返信|Reply all)$/) },
-    { id: 'forward', icon: 'forward', key: 'btnForward', find: (box) => pill(box, /^(転送|Forward)$/) },
-    { id: 'snooze', icon: 'clock', key: 'btnSnooze', find: () => snoozeSource() },
+    {
+      id: 'replyAll',
+      icon: 'replyAll',
+      label: t('btnReplyAll'),
+      name: named('replyAll'),
+      find: (box) => pill(box, named('replyAll')) || (replyAllThread === shownThread ? messageMenu(box) : null),
+    },
+    { id: 'forward', icon: 'forward', label: t('btnForward'), name: named('forward'), find: (box) => pill(box, named('forward')) || messageMenu(box) },
+    { id: 'snooze', icon: 'clock', label: t('btnSnooze'), name: named('snooze'), find: () => snoozeSource() },
   ];
-  const SNOOZE = /^(スヌーズ|Snooze)$/;
+  const SNOOZE = named('snooze');
+  const REPLY_BUTTON = named('reply', 'replyAll');
+  const MORE = /^(その他|More)/;
+  let replyAllThread = null; // 末尾に「全員に返信」が出ていたスレッドの件名
 
   const nameOf = (el) => (el.getAttribute('data-tooltip') || el.getAttribute('aria-label') || '').trim();
 
@@ -355,6 +372,21 @@
   function pill(box, label) {
     return [...box.querySelectorAll('.ams')].find((el) => el.offsetWidth && label.test(el.textContent.trim())) || null;
   }
+
+  // 最後に開いているメールの、差出人の行のボタンの並び
+  const actionCell = (box) => [...box.querySelectorAll('td.gH.acX')].filter((el) => el.offsetWidth).pop() || null;
+
+  const hasInline = (box) => [...box.querySelectorAll('td.I5')].some((el) => el.offsetWidth && !el.closest('[role="dialog"]'));
+
+  // 末尾のボタンが出ていないときの、差出人の行の「その他」ボタン
+  function messageMenu(box) {
+    if ([...box.querySelectorAll('.amn .ams')].some((el) => el.offsetWidth)) return null;
+    return [...(actionCell(box)?.querySelectorAll('button') || [])].find((b) => MORE.test(nameOf(b))) || null;
+  }
+
+  // 件名の右の Gmail のボタン
+  const subjectTools = () =>
+    [...(shownThread?.closest('.byY')?.querySelectorAll('.hj button') || [])].filter((b) => nameOf(b) && b.querySelector('svg'));
 
   function toolbarButton(label) {
     return (
@@ -374,14 +406,21 @@
 
   const visibleMenus = () => [...document.querySelectorAll('[role="menu"]')].filter((m) => m.offsetParent);
 
+  // Gmail のボタンを押し、開いたメニューを渡す (2 秒待っても開かなければ null)。
+  // 初めて開くときは Gmail の読み込みで 0.3 秒ほどかかる
+  function openMenu(source, done) {
+    const before = new Set(visibleMenus());
+    const poll = (attempt) => {
+      const menu = visibleMenus().find((m) => !before.has(m));
+      if (!menu && attempt < 80) setTimeout(() => poll(attempt + 1), 25);
+      else done(menu || null);
+    };
+    press(source);
+    poll(0);
+  }
+
   // Gmail はスヌーズの期間のメニューを押し先の近くに出すので、押したボタンの下 (入りきらなければ上) へ移す
-  function moveMenuTo(btn, before, source, attempt = 0) {
-    const menu = visibleMenus().find((m) => !before.has(m));
-    // 初めて開くときは Gmail の読み込みで 0.3 秒ほどかかる
-    if (!menu && attempt < 80) return setTimeout(() => moveMenuTo(btn, before, source, attempt + 1), 25);
-    // 行がカーソルの乗った表示のまま残らないようにする
-    source.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, view: window, relatedTarget: document.body }));
-    if (!menu) return;
+  function placeMenu(menu, btn) {
     const b = btn.getBoundingClientRect();
     const m = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(b.left, innerWidth - m.width - 8))}px`;
@@ -393,35 +432,51 @@
   // 作成ウィンドウに移ったら (インラインに残らなかったら) 読んでいた位置に戻す
   function keepScroll(box) {
     if (!settings.popoutReply) return;
+    const thread = shownThread;
     let scroller = box;
     while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
     if (!scroller) return;
     const top = scroller.scrollTop;
     const check = () => {
       if (root.classList.contains('gmx-popping')) return setTimeout(check, 100);
-      const inline = [...box.querySelectorAll('td.I5')].some((el) => el.offsetWidth && !el.closest('[role="dialog"]'));
-      if (!inline) scroller.scrollTop = top;
+      // 待っている間に別のメールへ移っていたら、そちらの位置は動かさない
+      const same = shownThread === thread && thread?.isConnected;
+      if (same && !hasInline(box)) scroller.scrollTop = top;
     };
     setTimeout(check, 100);
   }
 
+  // ダブルクリックの 2 回目は無視する。1 回目で末尾のボタンが外れると、2 回目が「その他」メニューから
+  // もう一度転送したり、開きかけのメニューを閉じたりするため
+  const REPEAT_MS = 600;
+  let lastAction = -REPEAT_MS;
+
   function runThreadAction(action, btn) {
+    if (performance.now() - lastAction < REPEAT_MS) return;
+    lastAction = performance.now();
     const box = btn.closest('.iY') || btn.closest('[role="main"]');
     const target = box && action.find(box);
     if (!target) return;
     if (action.id === 'snooze') {
-      const before = new Set(visibleMenus());
       // 行のボタンは隠れているので、カーソルが乗ったことにしてから押す (メニューの位置が決まらず画面の左上に出るため)
       target.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, view: window }));
-      press(target);
-      moveMenuTo(btn, before, target);
-    } else {
-      keepScroll(box);
-      press(target);
+      openMenu(target, (menu) => {
+        // 行がカーソルの乗った表示のまま残らないようにする
+        target.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, view: window, relatedTarget: document.body }));
+        if (menu) placeMenu(menu, btn);
+      });
+      return;
+    }
+    keepScroll(box);
+    if (action.name.test(target.textContent.trim())) press(target);
+    else {
+      // 「その他」メニュー。項目が見つからなければ、開いたままにして選んでもらう
+      openMenu(target, (menu) => {
+        const item = [...(menu?.querySelectorAll('[role="menuitem"]') || [])].find((el) => el.offsetWidth && action.name.test(el.textContent.trim()));
+        if (item) press(item);
+      });
     }
   }
-
-  const REPLY_BUTTON = /^(返信|全員に返信|Reply|Reply all)$/;
 
   function threadButton(id, label, iconEl, onclick) {
     return h('button', { type: 'button', 'data-gmx-act': id, title: label, 'aria-label': label, onclick }, iconEl);
@@ -435,8 +490,7 @@
     const action = THREAD_ACTIONS.find((a) => a.id === 'snooze');
     let btn = last.parentElement.querySelector('.gmx-tail');
     if (!btn) {
-      const label = t(action.key);
-      btn = h('button', { type: 'button', class: 'gmx-tail', onclick: () => runThreadAction(action, btn) }, icon(action.icon), label);
+      btn = h('button', { type: 'button', class: 'gmx-tail', onclick: () => runThreadAction(action, btn) }, icon(action.icon), action.label);
       last.after(btn);
     }
     const hide = !action.find(box);
@@ -447,15 +501,14 @@
     const on = settings.uiEnabled && settings.threadButtons;
     const box = (on && shownThread?.closest('.iY')) || null;
     ensureTailSnooze(box);
-    // 最後に開いているメールの差出人の行
-    const cell = box ? [...box.querySelectorAll('td.gH.acX')].filter((el) => el.offsetWidth).pop() : null;
+    const cell = box && actionCell(box);
     const reply = cell && [...cell.children].find((el) => [...el.querySelectorAll('button')].some((b) => REPLY_BUTTON.test(nameOf(b))));
     for (const old of document.querySelectorAll('.gmx-tbtns')) if (!reply || old.parentElement !== cell) old.remove();
     root.classList.toggle('gmx-onerow', !!reply);
     if (!reply) return;
 
-    // 件名の右の Gmail のボタン (翻訳は後から出ることがあるので、顔ぶれが変わったら作り直す)
-    const tools = [...(shownThread.closest('.byY')?.querySelectorAll('.hj button') || [])].filter((b) => nameOf(b) && b.querySelector('svg'));
+    // 翻訳のボタンは後から出ることがあるので、顔ぶれが変わったら作り直す
+    const tools = subjectTools();
     const sig = tools.map(nameOf).join('|');
     let group = cell.querySelector('.gmx-tbtns');
     if (group?.dataset.sig !== sig) {
@@ -464,15 +517,22 @@
       // 差出人の行はクリックするとメールが畳まれるので、ボタンの操作を行に伝えない
       for (const type of ['mousedown', 'mouseup', 'click', 'keydown']) group.addEventListener(type, (e) => e.stopPropagation());
       for (const action of THREAD_ACTIONS) {
-        const btn = threadButton(action.id, t(action.key), icon(action.icon), () => runThreadAction(action, btn));
+        const btn = threadButton(action.id, action.label, icon(action.icon), () => runThreadAction(action, btn));
         group.append(btn);
       }
       for (const tool of tools) {
-        group.append(threadButton('tool', nameOf(tool), tool.querySelector('svg').cloneNode(true), () => press(tool)));
+        // Gmail が描き直すと要素が入れ替わるので、押すときに探し直す
+        const name = nameOf(tool);
+        const run = () => {
+          const now = subjectTools().find((b) => nameOf(b) === name);
+          if (now) press(now);
+        };
+        group.append(threadButton('tool', name, tool.querySelector('svg').cloneNode(true), run));
       }
       reply.after(group);
     }
-    const nativeReplyAll = [...reply.querySelectorAll('button')].some((b) => /^(全員に返信|Reply all)$/.test(nameOf(b)));
+    if (pill(box, named('replyAll'))) replyAllThread = shownThread;
+    const nativeReplyAll = [...reply.querySelectorAll('button')].some((b) => named('replyAll').test(nameOf(b)));
     for (const action of THREAD_ACTIONS) {
       const btn = group.querySelector(`[data-gmx-act="${action.id}"]`);
       const hide = !action.find(box) || (action.id === 'replyAll' && nativeReplyAll);
@@ -484,6 +544,8 @@
   // Gmail の設定 (歯車) の左に置く。歯車が見つからないときは何もしない (Gmail の作りが変わっても壊れない)。
   // 見た目を戻す (uiEnabled オフ) ときも設定を開けるよう、ボタンは常に出す。
 
+  const HEADER_LABEL = t('settingsTitle', t('appName'));
+
   function ensureHeaderButton() {
     if (document.getElementById('gmx-hbtn')) return;
     const gear = document.querySelector('header[role="banner"] a.FH[role="button"]')?.parentElement;
@@ -494,8 +556,8 @@
         id: 'gmx-hbtn',
         type: 'button',
         class: 'gmx-hbtn',
-        'aria-label': t('settingsTitle', t('appName')),
-        title: t('settingsTitle', t('appName')),
+        'aria-label': HEADER_LABEL,
+        title: HEADER_LABEL,
         onclick: () => alive() && chrome.runtime.sendMessage({ type: 'gmx-options' }),
       },
       icon('layout'),
@@ -536,11 +598,11 @@
   addEventListener(
     'click',
     (e) => {
-      if (!root.classList.contains('gmx-clean') || !alive()) return;
+      if (!root.classList.contains('gmx-clean')) return;
       const head = e.target instanceof Element && e.target.closest('.aeN .nM > .aAw');
       if (!head || e.target.closest('[role="button"], button')) return;
       const open = root.classList.toggle('gmx-labels-open');
-      chrome.storage.local.set({ labelsOpen: open });
+      if (alive()) chrome.storage.local.set({ labelsOpen: open });
     },
     true,
   );
@@ -559,11 +621,29 @@
     while (toastHost.children.length >= MAX_TOASTS) toastHost.firstElementChild.remove();
 
     const { initial, hue } = identity(entry.from, entry.email);
-    // ホバー中は残り時間を止める (CSS の残り時間バーも :hover で止まる)
+    // カーソルやキーボードのフォーカスがある間は残り時間を止める (CSS の残り時間バーも同じ条件で止まる)
     let remaining = TOAST_LIFE_MS;
     let startedAt = Date.now();
     let timer = 0;
+    let closed = false;
+    const pause = () => {
+      if (!timer) return;
+      clearTimeout(timer);
+      timer = 0;
+      remaining -= Date.now() - startedAt;
+    };
+    const resume = () => {
+      if (timer || closed || toast.matches(':hover, :focus-within')) return;
+      startedAt = Date.now();
+      timer = setTimeout(dismiss, Math.max(0, remaining));
+    };
+    const open = () => {
+      if (closed) return; // 消えかけの間の操作
+      if (entry.messageId) location.hash = `#all/${entry.messageId}`;
+      dismiss();
+    };
     const dismiss = () => {
+      closed = true;
       clearTimeout(timer);
       toast.classList.add('gmx-leaving');
       setTimeout(() => toast.remove(), 240);
@@ -573,18 +653,19 @@
       {
         class: 'gmx-toast',
         style: `--gmx-h:${hue};--gmx-life:${TOAST_LIFE_MS}ms`,
-        onclick: () => {
-          if (entry.messageId) location.hash = `#all/${entry.messageId}`;
-          dismiss();
+        tabindex: '0',
+        onclick: open,
+        onkeydown: (e) => {
+          // 閉じるボタンの上での操作は、そのボタンに任せる
+          if (e.target !== toast || (e.key !== 'Enter' && e.key !== ' ')) return;
+          e.preventDefault();
+          e.stopPropagation(); // Gmail のショートカットに流さない
+          open();
         },
-        onmouseenter: () => {
-          clearTimeout(timer);
-          remaining -= Date.now() - startedAt;
-        },
-        onmouseleave: () => {
-          startedAt = Date.now();
-          timer = setTimeout(dismiss, Math.max(0, remaining));
-        },
+        onmouseenter: pause,
+        onmouseleave: resume,
+        onfocusin: pause,
+        onfocusout: resume,
       },
       h('div', { class: 'gmx-avatar', 'aria-hidden': 'true' }, initial),
       h(
@@ -610,7 +691,7 @@
       h('div', { class: 'gmx-toast-bar' }),
     );
     toastHost.append(toast);
-    timer = setTimeout(dismiss, remaining);
+    resume();
   }
 
   // ---------- コマンドパレット ----------
@@ -673,6 +754,7 @@
     const all = [...COMMANDS, ...labelCommands()];
     let items = [];
     let selected = 0;
+    let pointer = ''; // カーソルの位置。一覧が開いたり送られたりしただけで、動いていないカーソルに選択を取られないように覚えておく
 
     const list = h('div', { class: 'gmx-palette-list', role: 'listbox', id: 'gmx-palette-list' });
     const input = h('input', {
@@ -706,9 +788,9 @@
     };
 
     const render = () => {
-      const q = input.value.trim().toLowerCase();
-      items = all.filter((c) => !q || `${c.label} ${c.keys}`.toLowerCase().includes(q));
-      if (q) {
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      items = all.filter((c) => words.every((w) => `${c.label} ${c.keys}`.toLowerCase().includes(w)));
+      if (words.length) {
         items.push({
           label: t('paletteSearchMail', input.value.trim()),
           icon: 'search',
@@ -725,7 +807,11 @@
               role: 'option',
               id: `gmx-opt-${i}`,
               onclick: () => run(item),
-              onmousemove: () => i !== selected && select(i),
+              onmousemove: (e) => {
+                const at = `${e.clientX},${e.clientY}`;
+                if (pointer && at !== pointer && i !== selected) select(i);
+                pointer = at;
+              },
             },
             icon(item.icon),
             h('span', { class: 'gmx-item-label' }, item.label),
@@ -798,8 +884,9 @@
     // 別アカウントの新着は出さない。テスト通知はアカウントを問わず出す
     const mine = msg.test || String(msg.account) === account;
     // 見えていないタブに出しても気づけないので、その場合はデスクトップ通知に任せる
-    const shown = mine && !!settings.toasts && (msg.test || document.visibilityState === 'visible');
-    if (shown && document.body) for (const entry of msg.entries || []) showToast(entry);
+    // ページができる前 (document_start の直後) も出せない
+    const shown = mine && !!settings.toasts && !!document.body && (msg.test || document.visibilityState === 'visible');
+    if (shown) for (const entry of msg.entries || []) showToast(entry);
     sendResponse({ shown });
     return false;
   });

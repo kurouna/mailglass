@@ -1,0 +1,325 @@
+// content.js を、Gmail の DOM をまねたページで動かすテスト (実際の Chrome を使う)
+const assert = require('node:assert/strict');
+const { after, before, describe, test } = require('node:test');
+const { fakeChrome, launch, sleep } = require('./helpers/browser');
+
+// ページごとに独立しているので並列に動かす
+describe('content.js', { concurrency: 6 }, () => {
+  let browser;
+  before(async () => (browser = await launch()));
+  after(() => browser?.close());
+
+  // Gmail の画面のうち、content.js が見る部分だけの写し
+  function buildGmail() {
+    const el = (html) => {
+      const t = document.createElement('template');
+      t.innerHTML = html;
+      return t.content.firstElementChild;
+    };
+    window.__pressed = [];
+    window.__thread = (name) =>
+      el(`<div class="iY" style="height:2000px">
+        <div class="byY"><h2 class="hP">${name}</h2><div class="hj"><button aria-label="すべて印刷"><svg></svg></button><button aria-label="新しいウィンドウで開く"><svg></svg></button></div></div>
+        <div class="hx"><div role="listitem"><table class="gE iv gt"><tbody><tr>
+          <td class="gH acX"><div><button aria-label="返信">r</button></div><div><button class="more" aria-label="その他のメッセージ オプション">m</button></div></td>
+        </tr></tbody></table></div></div>
+        <div class="amn"><span class="ams bkH" role="link">返信</span><span class="ams bkG" role="link">転送</span></div>
+      </div>`);
+    document.body.append(
+      el(`<div>
+        <header role="banner"><div><div><a class="FH" role="button">gear</a></div></div></header>
+        <div class="aeN"><div class="nM"><div class="aAw"><span class="aAv">ラベル</span></div><div class="yJ"><a href="#label/Work%2FTokyo">Work/Tokyo</a></div></div></div>
+        <div class="Nr Nm"><div class="Nu"><table><tbody>
+          <tr class="zA aps"><td class="oZ-x3">c</td><td class="yX"><div class="yW"><span email="ken@example.com" name="【田中】 健">田中</span></div></td><td><li data-tooltip="スヌーズ">z</li></td></tr>
+        </tbody></table></div></div>
+        <div id="pane" class="Nu" style="height:300px;overflow-y:auto"></div>
+      </div>`),
+    );
+    const pane = document.getElementById('pane');
+    pane.append(__thread('件名 1'));
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('.hj button, .ams, .more, [role=menuitem]');
+      if (b?.matches('.ams') && window.__removeTail) document.querySelector('.amn').remove(); // Gmail は返信や転送を始めると末尾のボタンを外す
+      if (b) __pressed.push(b.dataset.id || b.getAttribute('aria-label') || b.textContent.trim());
+    });
+  }
+
+  async function open(t, { sync = {}, local = {} } = {}) {
+    const page = await browser.newPage(t);
+    await page.init(fakeChrome('ja', sync, local));
+    await page.goto('/mail/u/0/');
+    await page.run(async (sources) => {
+      window.__load = async () => {
+        for (const s of sources) {
+          const tag = Object.assign(document.createElement(/css$/.test(s) ? 'link' : 'script'), /css$/.test(s) ? { rel: 'stylesheet', href: s } : { src: s, async: false });
+          await new Promise((r, j) => ((tag.onload = r), (tag.onerror = j), document.head.append(tag)));
+        }
+      };
+    }, ['/modern.css', '/defaults.js', '/content.js']);
+    return page;
+  }
+  async function gmail(t, o) {
+    const page = await open(t, o);
+    await page.run(buildGmail);
+    await page.eval('__load()');
+    await sleep(200);
+    return page;
+  }
+  // スレッドを開いた直後は、下書きを探す間 (3 秒) gmx-popping が付く
+  const settle = async (page) => {
+    for (let i = 0; i < 100 && (await page.eval(`document.documentElement.classList.contains('gmx-popping')`)); i++) await sleep(100);
+  };
+  const key = (k, o = {}) => {
+    (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+  };
+  const popping = `document.documentElement.classList.contains('gmx-popping')`;
+
+  test('一覧の頭文字は、かっこや記号を飛ばして決める', async (t) => {
+    const page = await gmail(t);
+    assert.equal(await page.eval(`document.querySelector('td.oZ-x3').dataset.gmxI`), '田');
+  });
+
+  test('明るいアクセントカラーでは、ボタンの文字を黒にする', async (t) => {
+    const page = await gmail(t, { sync: { accent: '#ffe066' } });
+    const color = `document.documentElement.style.getPropertyValue('--gmx-on-accent')`;
+    assert.equal(await page.eval(color), '#111318');
+    await page.run(() => __setStore('sync', { accent: '#1d4ed8' }));
+    assert.equal(await page.eval(color), '#fff');
+  });
+
+  test('Gmail が印刷などのボタンを描き直しても、右上のボタンは今あるほうを押す', async (t) => {
+    const page = await gmail(t);
+    const r = await page.run(async () => {
+      const hj = document.querySelector('.hj');
+      const copy = hj.cloneNode(true);
+      copy.querySelectorAll('button').forEach((b, i) => (b.dataset.id = `new${i}`));
+      hj.replaceWith(copy);
+      await new Promise((r) => setTimeout(r, 200));
+      document.querySelectorAll('.gmx-tbtns [data-gmx-act="tool"]')[1].click();
+      return __pressed;
+    });
+    assert.deepEqual(r, ['new1']);
+  });
+
+  test('インラインの入力欄が開いていても、転送は「その他」メニューから押せる', async (t) => {
+    const page = await gmail(t, { sync: { popoutReply: false } });
+    const r = await page.run(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      // Gmail は入力欄を開くと末尾のボタンを DOM から外す
+      document.querySelector('.amn').remove();
+      document.querySelector('.hx').insertAdjacentHTML('beforeend', '<table><tbody><tr><td class="I5">draft</td></tr></tbody></table>');
+      document.querySelector('.more').addEventListener('click', () =>
+        setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div role="menu"><div role="menuitem">返信</div><div role="menuitem">転送</div></div>'), 60),
+      );
+      await wait(200);
+      const btn = document.querySelector('.gmx-tbtns [data-gmx-act="forward"]');
+      const hidden = btn.hidden;
+      btn.click();
+      await wait(300);
+      return { hidden, pressed: __pressed };
+    });
+    assert.deepEqual(r, { hidden: false, pressed: ['その他のメッセージ オプション', '転送'] });
+  });
+
+  test('「全員に返信」も、出ていたスレッドではインラインの入力欄を開いた後まで残る', async (t) => {
+    const page = await gmail(t, { sync: { popoutReply: false } });
+    const r = await page.run(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const btn = () => document.querySelector('.gmx-tbtns [data-gmx-act="replyAll"]').hidden;
+      const inline = () => {
+        document.querySelector('.amn').remove();
+        document.querySelector('.hx').insertAdjacentHTML('beforeend', '<table><tbody><tr><td class="I5">draft</td></tr></tbody></table>');
+      };
+      const out = [btn()];
+      document.querySelector('.amn').insertAdjacentHTML('beforeend', '<span class="ams">全員に返信</span>');
+      await wait(200);
+      out.push(btn());
+      inline();
+      await wait(200);
+      out.push(btn());
+      document.getElementById('pane').replaceChildren(__thread('宛先が 1 人のメール'));
+      inline();
+      await wait(200);
+      out.push(btn());
+      return out;
+    });
+    assert.deepEqual(r, [true, false, false, true]);
+  });
+
+  test('転送をダブルクリックしても、転送は 1 回だけ', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    const r = await page.run(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      window.__removeTail = true;
+      document.querySelector('.more').addEventListener('click', () =>
+        document.body.insertAdjacentHTML('beforeend', '<div role="menu"><div role="menuitem">転送</div></div>'),
+      );
+      const btn = document.querySelector('.gmx-tbtns [data-gmx-act="forward"]');
+      btn.click();
+      await wait(150);
+      btn.click();
+      await wait(200);
+      return __pressed;
+    });
+    assert.deepEqual(r, ['転送']);
+  });
+
+  test('転送を押した後に別のメールへ移っても、読んでいる位置を動かさない', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run(async () => {
+      const pane = document.getElementById('pane');
+      pane.scrollTop = 500;
+      document.querySelector('.gmx-tbtns [data-gmx-act="forward"]').click();
+      pane.replaceChildren(__thread('件名 2'));
+      pane.scrollTop = 40;
+    });
+    await sleep(300);
+    await settle(page);
+    await sleep(200);
+    assert.equal(await page.eval(`document.getElementById('pane').scrollTop`), 40);
+  });
+
+  test('転送がポップアップに移ったら、読んでいた位置に戻す', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run(() => {
+      const pane = document.getElementById('pane');
+      pane.scrollTop = 500;
+      document.querySelector('.gmx-tbtns [data-gmx-act="forward"]').click();
+      pane.scrollTop = 1700;
+    });
+    await settle(page);
+    await sleep(200);
+    assert.equal(await page.eval(`document.getElementById('pane').scrollTop`), 500);
+  });
+
+  test('URL が変わらない分割表示でも、ショートカットの返信を検知する', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    assert.equal(await page.eval('location.hash'), '');
+    await page.run(key, 'f');
+    assert.equal(await page.eval(popping), true);
+  });
+
+  test('メールを開いていないときは、ショートカットに反応しない', async (t) => {
+    const page = await gmail(t);
+    await page.run(() => document.getElementById('pane').replaceChildren());
+    await sleep(200);
+    await settle(page);
+    await page.run(key, 'f');
+    assert.equal(await page.eval(popping), false);
+  });
+
+  test('ツールチップの末尾にショートカットの表記が付いた返信ボタンも検知する', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run(() => {
+      const b = document.querySelector('td.acX button');
+      b.setAttribute('aria-label', '返信 \u202a(r)\u202c');
+      b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    });
+    assert.equal(await page.eval(popping), true);
+  });
+
+  test('拡張機能の更新後に残った古いタブでも、ボタンの文言が崩れない', async (t) => {
+    const page = await gmail(t);
+    const r = await page.run(async () => {
+      chrome.runtime.id = undefined;
+      document.getElementById('pane').replaceChildren(__thread('件名 2'));
+      document.getElementById('gmx-hbtn').remove();
+      await new Promise((r) => setTimeout(r, 200));
+      const text = [document.querySelector('.gmx-tail').textContent, document.querySelector('[data-gmx-act="forward"]').title, document.getElementById('gmx-hbtn').title];
+      document.querySelector('.aAw').click();
+      return { text, labels: document.documentElement.classList.contains('gmx-labels-open') };
+    });
+    assert.deepEqual(r, { text: ['スヌーズ', '転送', 'Mailglass for Gmail の設定'], labels: true });
+  });
+
+  const deliver = (entries) => {
+    let res;
+    __onMessage[0]({ type: 'gmx-new-mail', account: '0', entries }, null, (r) => (res = r));
+    return res;
+  };
+  const MAIL = [{ from: '田中', email: 'a@example.com', title: '件名', summary: '', messageId: 'abc1' }];
+
+  test('ページができる前に届いた新着は、表示したことにしない', async (t) => {
+    const page = await open(t);
+    await page.eval('__load()');
+    await page.run(() => document.body.remove());
+    assert.deepEqual(await page.run(deliver, MAIL), { shown: false });
+  });
+
+  test('新着のポップアップはキーボードでも開ける', async (t) => {
+    const page = await gmail(t);
+    assert.deepEqual(await page.run(deliver, MAIL), { shown: true });
+    await page.run(() => document.querySelector('.gmx-toast').focus());
+    await page.run(key, 'Enter');
+    assert.equal(await page.eval('location.hash'), '#all/abc1');
+    await sleep(400);
+    assert.equal(await page.eval(`document.querySelectorAll('.gmx-toast').length`), 0);
+  });
+
+  test('消えかけの新着ポップアップは、もう一度押してもメールを開かない', async (t) => {
+    const page = await gmail(t);
+    await page.run(deliver, MAIL);
+    const hash = await page.run(() => {
+      const toast = document.querySelector('.gmx-toast');
+      document.querySelector('.gmx-toast-close').click();
+      toast.click();
+      return location.hash;
+    });
+    assert.equal(hash, '');
+  });
+
+  test('新着のポップアップの閉じるボタンは、キーボードで押してもメールを開かない', async (t) => {
+    const page = await gmail(t);
+    await page.run(deliver, MAIL);
+    await page.run(() => document.querySelector('.gmx-toast-close').focus());
+    await page.run(key, 'Enter');
+    assert.equal(await page.eval('location.hash'), '');
+  });
+
+  const palette = async (page) => {
+    await page.run(key, 'k', { ctrlKey: true });
+  };
+  const selected = `[...document.querySelectorAll('.gmx-item')].findIndex((e) => e.getAttribute('aria-selected') === 'true')`;
+
+  test('コマンドパレットは、空白で区切った語をすべて含むものを出す', async (t) => {
+    const page = await gmail(t);
+    await palette(page);
+    const r = await page.run(() => {
+      const input = document.querySelector('.gmx-palette-input');
+      input.value = 'tokyo　work';
+      input.dispatchEvent(new Event('input'));
+      return [...document.querySelectorAll('.gmx-item-label')].map((e) => e.textContent);
+    });
+    assert.equal(r[0], 'Work/Tokyo');
+  });
+
+  test('開いた直後の、動いていないカーソルに選択を取られない', async (t) => {
+    const page = await gmail(t);
+    await palette(page);
+    await page.run(key, 'ArrowDown');
+    const move = (i, x) => document.querySelectorAll('.gmx-item')[i].dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: 200 }));
+    await page.run(move, 5, 100); // 一覧がカーソルの下に現れただけ
+    assert.equal(await page.eval(selected), 1);
+    await page.run(move, 5, 102);
+    assert.equal(await page.eval(selected), 5);
+  });
+
+  test('矢印キーで選んでいる間、動いていないカーソルに選択を取られない', async (t) => {
+    const page = await gmail(t);
+    await palette(page);
+    const move = (i, x) => document.querySelectorAll('.gmx-item')[i].dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: 200 }));
+    await page.run(move, 3, 100);
+    await page.run(move, 3, 101);
+    assert.equal(await page.eval(selected), 3);
+    await page.run(key, 'ArrowDown');
+    await page.run(move, 6, 101); // 一覧が送られて、同じ位置に別の項目が来た
+    assert.equal(await page.eval(selected), 4);
+    await page.run(move, 6, 105);
+    assert.equal(await page.eval(selected), 6);
+  });
+});

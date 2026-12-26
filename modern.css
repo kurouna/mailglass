@@ -1569,7 +1569,12 @@ html.gmx-motion tr.zA:active::before {
   animation: gmx-countdown var(--gmx-life, 8s) linear forwards;
 }
 
-.gmx-toast:hover .gmx-toast-bar {
+.gmx-toast:focus-visible {
+  outline: 2px solid var(--gmx-accent);
+  outline-offset: 2px;
+}
+
+.gmx-toast:is(:hover, :focus-within) .gmx-toast-bar {
   animation-play-state: paused;
 }
 
