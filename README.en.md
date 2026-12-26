@@ -16,7 +16,7 @@ Gmail itself stays as it is. The extension only layers CSS and a little JavaScri
 
 ![Replies open in a pop-out window instead of inline](docs/screenshot-reply-en.png)
 
-![Reply, Forward, Snooze and other buttons always in view at the top right of the message](docs/screenshot-buttons-en.png)
+![Reply, Forward, Archive, Snooze and other buttons always in view at the top right of the message](docs/screenshot-buttons-en.png)
 
 ![Three-pane card layout with a new mail popup](docs/screenshot-main-en.png)
 
@@ -116,6 +116,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 
 ## Changelog
 
+- **1.3.1** (2026-12-26): Fixed the sender name being cut off by the top right buttons when the message is narrow. The date is now shortened before the name.
 - **1.3.0** (2026-12-26): Added Archive to the buttons at the top right of the message and at the end of the thread. Fixed Snooze possibly acting on other checked messages in the split view when the open message was not in the list.
 - **1.2.1** (2026-12-26): Fixed replies started with a keyboard shortcut (r / a / f) not opening in a popup in the split view. Forward at the top right no longer disappears while you are writing a reply or forward. Fixed broken button labels in tabs left open across an extension update. The options page now reflects changes made on other devices and disables settings that have no effect. New mail popups can be opened from the keyboard, and the command palette accepts several words separated by spaces. Also fixed several notification issues.
 - **1.2.0** (2026-12-26): Reply, Forward, Snooze, Print and the other message buttons now sit in one row at the top right of the message, always visible and pinned while you scroll. Snooze is also added next to Reply and Forward at the end of the thread.

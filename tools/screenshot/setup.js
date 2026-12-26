@@ -15,9 +15,10 @@
       return p ? p.content.replace(/\$(\d)/g, (_, i) => (subs || [])[i - 1] ?? '') : m;
     });
   const noop = () => {};
+  let deliver = noop; // content.js が登録した、新着を受け取る関数
   window.chrome = {
     i18n: { getMessage },
-    runtime: { id: 'fake', sendMessage: (m, cb) => cb?.(null), onMessage: { addListener: noop } },
+    runtime: { id: 'fake', sendMessage: (m, cb) => cb?.(null), onMessage: { addListener: (f) => (deliver = f) } },
     storage: {
       // __gmxOverride に設定を入れておくと、既定値の代わりに使う (例: { accent: '#7c3aed' })
       sync: { get: (def, cb) => cb({ ...def, ...window.__gmxOverride }), set: noop },
@@ -85,6 +86,9 @@
   const REPLY = ja
     ? ['田中さん', '', 'ご共有ありがとうございます。調整後の画面、とても見やすくなりましたね。', '', '定例の前に、ダークテーマの配色だけ一緒に確認させてください。木曜の午後はいかがでしょうか。', '', 'よろしくお願いします。']
     : ['Hi James,', '', 'Thanks for sharing. The updated screens look much cleaner.', '', 'Before the weekly sync, could we go over the dark theme colors together? Would Thursday afternoon work for you?', '', 'Best,'];
+  const NEW_MAIL = ja
+    ? { from: '小林 彩', email: 'aya.kobayashi@example.com', title: '来週の打ち合わせの日程', summary: '火曜日の 14 時からでいかがでしょうか。会議室は押さえておきます。', messageId: '' }
+    : { from: 'Hannah Kim', email: 'hannah.kim@example.com', title: 'Meeting time next week', summary: "How about Tuesday at 2 PM? I'll book the meeting room.", messageId: '' };
   const TIME = ja ? '9:15 (3 時間前)' : '9:15 AM (3 hours ago)';
   const COUNT = ja ? '1–50 / 1,284 行' : '1–50 of 1,284';
 
@@ -104,8 +108,8 @@
   const real = new Set();
   const remember = (t) => {
     t = t?.trim();
-    // 「自分」は Gmail 自体の表記なので除く
-    if (t && t.length > 1 && !/^(自分|me)$/.test(t)) real.add(t);
+    // 「自分」は Gmail 自体の表記、MAIL は差し替え済みのダミーなので除く
+    if (t && t.length > 1 && !/^(自分|me)$/.test(t) && !MAIL.flat().includes(t)) real.add(t);
   };
 
   // 既読で下書きではないメールを 1 通開く (未読を開くと既読になってしまうため)
@@ -260,6 +264,18 @@
     };
   };
 
+  // 撮る直前の確認。本物が残っていたら例外にして、続けて撮影させない
+  const ready = () => {
+    document.getAnimations().forEach((a) => {
+      try {
+        if (!a.effect?.target?.closest('.gmx-toast')) a.finish(); // 新着のポップアップは残り時間が終わると閉じる
+      } catch {} // 無限に続くアニメーションは終わらせられない
+    });
+    const result = check();
+    if (result.textLeaks.length || result.photos) throw new Error('real data on screen: ' + JSON.stringify(result));
+    return result;
+  };
+
   const dummy = async () => {
     dummyChrome();
     dummyList();
@@ -270,14 +286,33 @@
     const pane = document.querySelector('h2.hP')?.closest('.Nu');
     if (pane) pane.scrollTop = 0;
     await wait(900);
-    document.getAnimations().forEach((a) => {
-      try {
-        a.finish();
-      } catch {} // 無限に続くアニメーションは終わらせられない
-    });
-    return check();
+    return ready();
   };
 
-  window.__shot = { open, dummy, reply, check, lang: d.lang };
+  // 新着のポップアップを出し、表示の途中 (残り時間のバーが少し減ったところ) で止める
+  const toast = async () => {
+    deliver({ type: 'gmx-new-mail', test: true, entries: [NEW_MAIL] }, null, noop);
+    const el = document.querySelector('.gmx-toast');
+    await wait(300);
+    el.dispatchEvent(new MouseEvent('mouseenter')); // 残り時間を止める
+    // 描画が間引かれているとアニメーションが進まないので、時刻を直接決める
+    el.getAnimations({ subtree: true }).forEach((a) => {
+      if (a.animationName !== 'gmx-countdown') return a.finish();
+      a.pause();
+      a.currentTime = 1200;
+    });
+    dummyList();
+    return ready();
+  };
+
+  const palette = async () => {
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    await wait(600);
+    dummyList(); // 待つ間に Gmail が一覧を描き直すことがある
+    await wait(500); // 描き直された行に頭文字の丸が付くのを待つ
+    return ready();
+  };
+
+  window.__shot = { open, dummy, toast, palette, reply, check, lang: d.lang };
   return 'ready ' + d.lang;
 })();

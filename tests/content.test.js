@@ -181,6 +181,57 @@ describe('content.js', { concurrency: 6 }, () => {
     assert.deepEqual(r, { names: [['アーカイブ', 'スヌーズ'], 'アーカイブ', false], pressed: ['row-archive', 'row-archive'] });
   });
 
+  test('差出人の行が狭いときは、名前より先に日時を省略する', async (t) => {
+    const page = await open(t);
+    // 実際の Gmail の差出人の行の構造と、幅に関わる指定の写し
+    await page.run(() => {
+      document.documentElement.classList.add('gmx-on', 'gmx-onerow');
+      const t = document.createElement('template');
+      t.innerHTML = `<div class="hx"><div role="listitem"><div class="gE iv gt"><table style="display:block;border-spacing:0"><tbody style="display:block"><tr style="display:flex;white-space:nowrap">
+        <td class="gF gK" style="display:block;width:100%;padding:0"><table class="cf ix" style="table-layout:fixed;width:100%;border-spacing:0"><tbody><tr><td class="c2" style="display:flex;padding:0">
+          <h3 class="iw gFxsud"><span class="gD"></span></h3><h3 class="iw rapwed"><span class="go">&lt;james.miller@example.com&gt;</span></h3></td></tr></tbody></table></td>
+        <td class="gH" style="display:flex;padding:0"><div class="gK" style="display:flex"><span class="g3" style="display:block"></span><div style="flex:none;width:40px">s</div></div></td>
+        <td class="gH acX" style="display:flex;padding:0"><div style="flex:none;width:300px">b</div></td>
+      </tr></tbody></table></div></div></div>`;
+      document.body.append(t.content);
+      const css = document.createElement('style');
+      css.textContent = '.iw { overflow: hidden; margin: 0; max-width: calc(100% - 8px); text-overflow: ellipsis }';
+      document.head.prepend(css);
+    });
+    await page.eval('__load()');
+    const measure = (width, name) =>
+      page.run(
+        (width, name) => {
+          document.documentElement.classList.add('gmx-on', 'gmx-onerow');
+          const row = document.querySelector('.gE');
+          row.style.width = width + 'px';
+          row.querySelector('.gD').textContent = name;
+          row.querySelector('.g3').textContent = '9:15 AM (3 hours ago)';
+          // 1px 未満の不足でも「…」になるので、小数のまま比べる
+          const cut = (el) => {
+            const r = document.createRange();
+            r.selectNodeContents(el);
+            return r.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.01;
+          };
+          return {
+            name: cut(row.querySelector('.gFxsud')),
+            email: cut(row.querySelector('.rapwed')),
+            date: cut(row.querySelector('.g3')),
+            dateWidth: row.querySelector('.g3').clientWidth,
+            overflow: row.querySelector('.acX').getBoundingClientRect().right > row.getBoundingClientRect().right + 1,
+          };
+        },
+        width,
+        name,
+      );
+    const narrow = await measure(507, 'James Miller');
+    assert.deepEqual([narrow.name, narrow.date, narrow.overflow], [false, true, false], '名前は切れず、日時が省略される');
+    const long = await measure(507, 'Alexandria Montgomery-Featherstonehaugh');
+    assert.ok(long.name && long.dateWidth >= 50 && !long.overflow, '長い名前でも、日時とボタンは残る ' + JSON.stringify(long));
+    const wide = await measure(900, 'James Miller');
+    assert.deepEqual([wide.name, wide.email, wide.date], [false, false, false], '広ければ何も省略しない');
+  });
+
   test('一覧が見えていて開いているメールの行がないときは、チェックした行に効くツールバーを使わない', async (t) => {
     const page = await gmail(t);
     const r = await page.run(async () => {

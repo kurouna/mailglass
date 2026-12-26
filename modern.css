@@ -1756,6 +1756,45 @@ html.gmx-onerow .hx [role='listitem'] .gE.iv.gt {
   box-shadow: 0 1px 0 var(--gmx-line);
 }
 
+/* 幅が足りないときは、メールアドレス、日時、差出人の名前の順に省略する。
+   Gmail のままだと日時は縮まず、ボタンが増えたぶん名前だけが切れる */
+html.gmx-onerow .hx .gE.iv.gt td.gF {
+  flex: 1 1 auto;
+  width: auto !important;
+  min-width: 0;
+  padding-right: 8px;
+}
+
+html.gmx-onerow .hx .gE.iv.gt td.gF :is(table.ix, table.ix > tbody, table.ix > tbody > tr) {
+  display: block;
+  width: auto !important;
+}
+
+html.gmx-onerow .hx .gE.iv.gt h3.gFxsud {
+  max-width: none;
+}
+
+html.gmx-onerow .hx .gE.iv.gt h3.rapwed {
+  flex: 1 1 0;
+  contain: inline-size;
+}
+
+html.gmx-onerow .hx .gE.iv.gt td.gH:has(> .gK > .g3) {
+  flex: 0 100000 auto; /* 名前が 1px 未満でも縮むと「…」になるので、差を大きくする */
+  min-width: 100px;
+}
+
+html.gmx-onerow .hx .gE.iv.gt td.gH > .gK:has(> .g3) {
+  min-width: 0;
+}
+
+html.gmx-onerow .hx .gE.iv.gt .g3 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .gmx-tbtns {
   display: flex;
   flex: none;
