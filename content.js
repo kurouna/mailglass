@@ -165,6 +165,7 @@
   //  3. 保存済みの返信の下書きがあるスレッドを開いたときも、Gmail はインライン欄で出すので同じく移す。
   //     「スレッドを開いた」ことは、件名 (h2.hP) の描き直しと一覧の行のクリックで知る
   //     (分割表示では URL が変わらないため)。
+  //     移すのは自分で開いたときだけ。削除やアーカイブのあとに Gmail が自動で次のスレッドへ移ったときは移さない。
   // 作成ウィンドウを × (保存して閉じる) で閉じると、下書きがインライン欄としてスレッドに戻るが、
   // そのときは返信の操作もスレッドの切り替えもしていないのでポップアウトしない (閉じてもすぐ開き直さない)。
 
@@ -179,9 +180,12 @@
   let replyIntentUntil = 0;
   let intentTimer = 0;
   let intentPoll = 0;
+  let openedByUser = false; // スレッドを開く操作をして、まだ表示されていないか
+  let intentIsOpen = false; // いまの待ち時間が、返信の操作ではなくスレッドを開いたことによるものか
 
   function startReplyIntent(ms = INTENT_MS) {
     if (!settings.popoutReply) return;
+    intentIsOpen = ms === INTENT_MS && (intentIsOpen || Date.now() > replyIntentUntil);
     // 返信の操作で延ばした待ち時間を、そのあとのスレッドの描き直しで縮めない
     const until = Math.max(replyIntentUntil, Date.now() + ms);
     replyIntentUntil = until;
@@ -195,11 +199,56 @@
 
   function endReplyIntent() {
     replyIntentUntil = 0;
+    intentIsOpen = false;
     clearTimeout(intentTimer);
     clearInterval(intentPoll);
     intentPoll = 0;
     root.classList.remove('gmx-popping');
   }
+
+  function markOpened() {
+    openedByUser = true;
+    // いま開いているスレッドに残っている下書き (× で閉じてインラインに戻ったもの) は、
+    // 別のスレッドへ切り替える間も画面に残るので、ポップアウトしないよう印を付けておく
+    for (const btn of document.querySelectorAll('td.I5 .SB[role="button"]')) btn.dataset.gmxPopped = 'stale';
+  }
+
+  // 開いたあとに別の操作 (削除など) をしたら、次に出るスレッドは自分で開いたものとはみなさない
+  function forgetOpened() {
+    openedByUser = false;
+    if (intentIsOpen) endReplyIntent();
+  }
+
+  // スレッドを開く操作と、開いたことを取り消す操作を見分ける。返信の検知より先に登録しておく
+  const CONTROL = '[role="button"], [role="menuitem"], [role="link"], [role*="dialog"], button, a, li, td.bq4';
+  addEventListener(
+    'mousedown',
+    (e) => {
+      // press() が送る操作 (ポップアウトのボタン) は、自分の操作ではないので除く
+      if (e.button === 0 && !pressing && e.target instanceof Element && e.target.closest(CONTROL)) forgetOpened();
+    },
+    true,
+  );
+  addEventListener(
+    'keydown',
+    (e) => {
+      // 本文欄からの送信 (Ctrl+Enter) と破棄 (Ctrl+Shift+D) のあとも、次のスレッドへ移ることがある
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || (e.shiftKey && e.key.toLowerCase() === 'd'))) return forgetOpened();
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const target = e.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if ((e.key === 'Enter' || e.key === 'o') && !(target instanceof Element && target.closest(CONTROL))) markOpened();
+      else if (e.key !== ' ' && (e.key.length === 1 || ['Enter', 'Delete', 'Backspace'].includes(e.key))) forgetOpened();
+    },
+    true,
+  );
+
+  // 新着のポップアップとデスクトップ通知は、URL を #all/<メッセージ ID> にしてスレッドを開く
+  const NOTICE_HASH = /#all\/[0-9a-f]+$/i;
+  if (NOTICE_HASH.test(location.href)) openedByUser = true;
+  addEventListener('hashchange', (e) => {
+    if (NOTICE_HASH.test(e.newURL)) markOpened();
+  });
 
   function isReplyTrigger(target) {
     const el = target instanceof Element && target.closest('[role="button"], [role="menuitem"], [role="link"], button, .ams');
@@ -240,9 +289,7 @@
       if (e.button !== 0 || !(target instanceof Element)) return;
       const row = target.closest('tr.zA');
       if (!row || target.closest('td.oZ-x3, td.apU, td.bq4, [role="checkbox"], [role="button"]')) return;
-      // いま開いているスレッドに残っている下書き (× で閉じてインラインに戻ったもの) は、
-      // 別のスレッドへ切り替える間も画面に残るので、ポップアウトしないよう印を付けておく
-      for (const btn of document.querySelectorAll('td.I5 .SB[role="button"]')) btn.dataset.gmxPopped = 'stale';
+      markOpened();
       startReplyIntent();
     },
     true,
@@ -258,7 +305,10 @@
     if (h2 === shownThread) return;
     shownThread = h2;
     root.classList.toggle('gmx-thread', !!h2);
-    if (h2) startReplyIntent(); // 保存済みの下書きがあればポップアップへ
+    if (h2 && openedByUser) {
+      openedByUser = false; // 1 回の操作で移すのは、開いたスレッドだけ
+      startReplyIntent(); // 保存済みの下書きがあればポップアップへ
+    }
   }
 
   function popoutReplies() {
@@ -282,9 +332,16 @@
   }
 
   // Gmail のボタンは mousedown / mouseup に反応するので、click() だけでなく一連のマウス操作を送る
+  let pressing = false;
+
   function press(el) {
-    for (const type of ['mousedown', 'mouseup', 'click']) {
-      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0 }));
+    pressing = true;
+    try {
+      for (const type of ['mousedown', 'mouseup', 'click']) {
+        el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0 }));
+      }
+    } finally {
+      pressing = false;
     }
   }
 

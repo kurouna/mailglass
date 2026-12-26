@@ -280,6 +280,86 @@ describe('content.js', { concurrency: 6 }, () => {
     assert.equal(await page.eval(`document.getElementById('pane').scrollTop`), 500);
   });
 
+  // 保存済みの返信の下書きがある別のスレッドに切り替える。ポップアウトのボタンが押された回数を返す
+  const showDraft = async (delay = 0) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let popped = 0;
+    await wait(delay);
+    const next = __thread('件名 2');
+    next.querySelector('.hx').insertAdjacentHTML('beforeend', '<table><tbody><tr><td class="I5"><div class="SB" role="button" style="width:20px;height:20px">p</div></td></tr></tbody></table>');
+    next.querySelector('.SB').addEventListener('click', (e) => {
+      popped++;
+      e.target.closest('table').remove();
+    });
+    document.getElementById('pane').replaceChildren(next);
+    await wait(800);
+    return popped;
+  };
+  const down = (sel) => document.querySelector(sel).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+  const DELETE = '<div role="button" id="del">削除</div>';
+
+  test('Gmail が自動で次のスレッドに移ったときは、下書きをポップアップしない', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    assert.equal(await page.run(showDraft), 0);
+  });
+
+  test('一覧の行をクリックした直後に削除して次へ移ったときも、下書きをポップアップしない', async (t) => {
+    const page = await gmail(t);
+    await page.run((html) => document.body.insertAdjacentHTML('beforeend', html), DELETE);
+    await page.run(down, 'tr.zA .yX');
+    await page.run(down, '#del');
+    assert.equal(await page.run(showDraft), 0);
+    await page.run(down, 'tr.zA .yX');
+    await page.run(key, '#');
+    assert.equal(await page.run(showDraft), 0);
+  });
+
+  test('一覧の行をクリックして開いた下書きは、読み込みが遅くてもポップアップする', async (t) => {
+    const page = await gmail(t);
+    await page.run(down, 'tr.zA .yX');
+    assert.equal(await page.run(showDraft, 3500), 1);
+  });
+
+  for (const k of ['Enter', 'o']) {
+    test(`${k} キーで開いた下書きはポップアップする`, async (t) => {
+      const page = await gmail(t);
+      await settle(page);
+      await page.run(key, k);
+      assert.equal(await page.run(showDraft), 1);
+    });
+  }
+
+  const focusEditor = () => {
+    document.body.insertAdjacentHTML('beforeend', '<div role="dialog"><div id="editor" contenteditable="true">x</div></div>');
+    document.getElementById('editor').focus();
+  };
+
+  test('自分で開いた下書きをポップアップした後、自動で次へ移っても、次の下書きはポップアップしない', async (t) => {
+    const page = await gmail(t);
+    await page.run(down, 'tr.zA .yX');
+    assert.equal(await page.run(showDraft), 1);
+    assert.equal(await page.run(showDraft), 0); // 操作を検知できなくても、効くのは 1 回だけ
+  });
+
+  for (const [name, k, o] of [['破棄 (Ctrl+Shift+D)', 'D', { ctrlKey: true, shiftKey: true }], ['送信 (Ctrl+Enter)', 'Enter', { ctrlKey: true }]]) {
+    test(`スレッドが切り替わらないクリックの後、本文欄から${name}して次へ移っても、下書きをポップアップしない`, async (t) => {
+      const page = await gmail(t);
+      await page.run(down, 'tr.zA .yX'); // すでに開いているスレッドの行
+      await page.run(focusEditor);
+      await page.run(key, k, o);
+      assert.equal(await page.run(showDraft), 0);
+    });
+  }
+
+  test('新着のポップアップから開いたスレッドの下書きはポップアップする', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run(deliver, MAIL);
+    await page.run(() => document.querySelector('.gmx-toast').click());
+    assert.equal(await page.run(showDraft), 1);
+  });
+
   test('URL が変わらない分割表示でも、ショートカットの返信を検知する', async (t) => {
     const page = await gmail(t);
     await settle(page);

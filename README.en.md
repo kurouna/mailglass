@@ -26,7 +26,7 @@ Gmail itself stays as it is. The extension only layers CSS and a little JavaScri
 
 ## Features
 
-- **Replies in a popup**: Reply, Reply all and Forward open in a compose window instead of the inline editor. A thread with a saved reply draft also opens the draft in a compose window (can be turned off).
+- **Replies in a popup**: Reply, Reply all and Forward open in a compose window instead of the inline editor. Opening a thread with a saved reply draft also opens the draft in a compose window; when Gmail moves to the next thread by itself, for example after a delete, the draft stays inline (can be turned off).
 - **Buttons always in view**: Reply, Forward, Archive, Snooze, Print and the rest sit in one row at the top right of the message. The row stays in place while you scroll, even in long messages. Reply all also appears when there are several recipients. Archive and Snooze are also added next to Reply and Forward at the end of the thread (can be turned off).
 - **Card layout**: The navigation, the message list and the reading pane float as separate rounded cards on a calm, solid background.
 - **Light and dark**: Detects Gmail's theme (light, dark, or a dark image theme) and switches colors to match.
@@ -116,6 +116,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 
 ## Changelog
 
+- **1.3.2** (2026-12-26): Fixed saved reply drafts popping up by themselves when Gmail moved to the next thread after a delete, an archive or a discarded draft. Drafts now open in a popup only when you open the thread yourself.
 - **1.3.1** (2026-12-26): Fixed the sender name being cut off by the top right buttons when the message is narrow. The date is now shortened before the name.
 - **1.3.0** (2026-12-26): Added Archive to the buttons at the top right of the message and at the end of the thread. Fixed Snooze possibly acting on other checked messages in the split view when the open message was not in the list.
 - **1.2.1** (2026-12-26): Fixed replies started with a keyboard shortcut (r / a / f) not opening in a popup in the split view. Forward at the top right no longer disappears while you are writing a reply or forward. Fixed broken button labels in tabs left open across an extension update. The options page now reflects changes made on other devices and disables settings that have no effect. New mail popups can be opened from the keyboard, and the command palette accepts several words separated by spaces. Also fixed several notification issues.
