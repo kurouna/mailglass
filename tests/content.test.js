@@ -30,7 +30,7 @@ describe('content.js', { concurrency: 6 }, () => {
         <header role="banner"><div><div><a class="FH" role="button">gear</a></div></div></header>
         <div class="aeN"><div class="nM"><div class="aAw"><span class="aAv">ラベル</span></div><div class="yJ"><a href="#label/Work%2FTokyo">Work/Tokyo</a></div></div></div>
         <div class="Nr Nm"><div class="Nu"><table><tbody>
-          <tr class="zA aps"><td class="oZ-x3">c</td><td class="yX"><div class="yW"><span email="ken@example.com" name="【田中】 健">田中</span></div></td><td><li data-tooltip="アーカイブ" data-id="row-archive">a</li><li data-tooltip="スヌーズ" data-id="row-snooze">z</li></td></tr>
+          <tr class="zA aps"><td class="oZ-x3">c</td><td class="yX"><div class="yW"><span email="ken@example.com" name="【田中】 健">田中</span></div></td><td><li data-tooltip="アーカイブ" data-id="row-archive">a</li><li data-tooltip="削除" data-id="row-delete">d</li><li data-tooltip="スヌーズ" data-id="row-snooze">z</li></td></tr>
         </tbody></table></div></div>
         <div id="pane" class="Nu" style="height:300px;overflow-y:auto"></div>
       </div>`),
@@ -181,6 +181,68 @@ describe('content.js', { concurrency: 6 }, () => {
     assert.deepEqual(r, { names: [['アーカイブ', 'スヌーズ'], 'アーカイブ', false], pressed: ['row-archive', 'row-archive'] });
   });
 
+  test('右上と末尾に足すボタンは、Gmail と同じ塗りつぶしのアイコンにする', async (t) => {
+    const page = await gmail(t);
+    const r = await page.run(() =>
+      [...document.querySelectorAll('.gmx-tbtns [data-gmx-act]:not([data-gmx-act="tool"]) svg, .gmx-tail svg')].map((svg) => {
+        const s = getComputedStyle(svg);
+        return [svg.getAttribute('viewBox'), s.fill === s.color, s.stroke, s.width];
+      }),
+    );
+    assert.equal(r.length, 7);
+    for (const got of r) assert.deepEqual(got, ['0 -960 960 960', true, 'none', '20px']);
+  });
+
+  test('全画面表示のツールバーは、名前が title にしかなくても押せる', async (t) => {
+    const page = await gmail(t);
+    const r = await page.run(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.body.insertAdjacentHTML('afterbegin', '<div class="G-atb"><div role="button" title="アーカイブ">A</div><div role="button" title="削除">D</div></div>');
+      const pressed = [];
+      document.querySelector('.G-atb').addEventListener('click', (e) => pressed.push(e.target.title));
+      document.querySelector('.Nr').remove();
+      await wait(200);
+      const btns = ['archive', 'delete'].map((id) => document.querySelector(`.gmx-tbtns [data-gmx-act="${id}"]`));
+      const hidden = btns.map((b) => b.hidden);
+      btns[0].click();
+      await wait(700);
+      btns[1].click();
+      return { hidden, pressed };
+    });
+    assert.deepEqual(r, { hidden: [false, false], pressed: ['アーカイブ', '削除'] });
+  });
+
+  test('削除は右上のアーカイブとスヌーズの間だけに置き、続けて押しても 1 通しか消さない', async (t) => {
+    const page = await gmail(t);
+    const r = await page.run(() => {
+      const ids = [...document.querySelectorAll('.gmx-tbtns [data-gmx-act]')].map((b) => b.dataset.gmxAct);
+      const btn = document.querySelector('.gmx-tbtns [data-gmx-act="delete"]');
+      btn?.click();
+      btn?.click();
+      return { ids: ids.slice(ids.indexOf('archive'), ids.indexOf('snooze') + 1), title: btn?.title, hidden: btn?.hidden, tail: document.querySelectorAll('.gmx-tail[data-gmx-act="delete"]').length, pressed: __pressed };
+    });
+    assert.deepEqual(r, { ids: ['archive', 'delete', 'snooze'], title: 'スレッドを削除', hidden: false, tail: 0, pressed: ['row-delete'] });
+  });
+
+  // ゴミ箱の中での削除は、完全な削除になるおそれがある
+  for (const hash of ['#trash', '#trash/abc1', '#search/in%3Atrash', '#search/from%3Aken+in%3Atrash/abc1']) {
+    test(`ゴミ箱を開いているときは、削除のボタンを出さない (${hash})`, async (t) => {
+      const page = await gmail(t);
+      const r = await page.run(async (hash) => {
+        const btn = () => document.querySelector('.gmx-tbtns [data-gmx-act="delete"]');
+        const before = btn()?.hidden;
+        location.hash = hash;
+        btn()?.click(); // 隠れる前に押しても消さない
+        await new Promise((r) => setTimeout(r, 200));
+        const inTrash = btn()?.hidden;
+        location.hash = '#inbox';
+        await new Promise((r) => setTimeout(r, 200));
+        return { before, inTrash, after: btn()?.hidden, pressed: __pressed };
+      }, hash);
+      assert.deepEqual(r, { before: false, inTrash: true, after: false, pressed: [] });
+    });
+  }
+
   test('差出人の行が狭いときは、名前より先に日時を省略する', async (t) => {
     const page = await open(t);
     // 実際の Gmail の差出人の行の構造と、幅に関わる指定の写し
@@ -191,7 +253,7 @@ describe('content.js', { concurrency: 6 }, () => {
         <td class="gF gK" style="display:block;width:100%;padding:0"><table class="cf ix" style="table-layout:fixed;width:100%;border-spacing:0"><tbody><tr><td class="c2" style="display:flex;padding:0">
           <h3 class="iw gFxsud"><span class="gD"></span></h3><h3 class="iw rapwed"><span class="go">&lt;james.miller@example.com&gt;</span></h3></td></tr></tbody></table></td>
         <td class="gH" style="display:flex;padding:0"><div class="gK" style="display:flex"><span class="g3" style="display:block"></span><div style="flex:none;width:40px">s</div></div></td>
-        <td class="gH acX" style="display:flex;padding:0"><div style="flex:none;width:300px">b</div></td>
+        <td class="gH acX" style="display:flex;padding:0"><div style="flex:none;width:80px">b</div><div class="more" style="flex:none;width:40px">m</div></td>
       </tr></tbody></table></div></div></div>`;
       document.body.append(t.content);
       const css = document.createElement('style');
@@ -205,6 +267,9 @@ describe('content.js', { concurrency: 6 }, () => {
           document.documentElement.classList.add('gmx-on', 'gmx-onerow');
           const row = document.querySelector('.gE');
           row.style.width = width + 'px';
+          // 右上のボタン 6 個。スレッドのない画面では content.js が外すので、測る直前に足す
+          row.querySelector('.gmx-tbtns')?.remove();
+          row.querySelector('.more').insertAdjacentHTML('beforebegin', `<div class="gmx-tbtns">${'<button>i</button>'.repeat(6)}</div>`);
           row.querySelector('.gD').textContent = name;
           row.querySelector('.g3').textContent = '9:15 AM (3 hours ago)';
           // 1px 未満の不足でも「…」になるので、小数のまま比べる
@@ -213,13 +278,15 @@ describe('content.js', { concurrency: 6 }, () => {
             r.selectNodeContents(el);
             return r.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.01;
           };
-          return {
+          const size = {
             name: cut(row.querySelector('.gFxsud')),
             email: cut(row.querySelector('.rapwed')),
             date: cut(row.querySelector('.g3')),
             dateWidth: row.querySelector('.g3').clientWidth,
             overflow: row.querySelector('.acX').getBoundingClientRect().right > row.getBoundingClientRect().right + 1,
           };
+          row.style.width = 'max-content';
+          return { ...size, natural: row.offsetWidth };
         },
         width,
         name,
@@ -230,14 +297,16 @@ describe('content.js', { concurrency: 6 }, () => {
     assert.ok(long.name && long.dateWidth >= 50 && !long.overflow, '長い名前でも、日時とボタンは残る ' + JSON.stringify(long));
     const wide = await measure(900, 'James Miller');
     assert.deepEqual([wide.name, wide.email, wide.date], [false, false, false], '広ければ何も省略しない');
+    // Gmail はメールの幅を中身から決めるので、差出人の行が自分の幅を持たないと、短いメールで行が途中までになる
+    assert.ok((await measure(0, 'James Miller')).natural > 500, '行の中身の幅が、メールの幅に反映される');
   });
 
   test('一覧が見えていて開いているメールの行がないときは、チェックした行に効くツールバーを使わない', async (t) => {
     const page = await gmail(t);
     const r = await page.run(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-      const hidden = () => [...document.querySelectorAll('.gmx-tbtns [data-gmx-act="archive"], .gmx-tbtns [data-gmx-act="snooze"], .gmx-tail')].map((b) => b.hidden);
-      document.body.insertAdjacentHTML('afterbegin', '<div class="G-atb"><div data-tooltip="アーカイブ" data-id="bar-archive">A</div><div data-tooltip="スヌーズ">S</div></div>');
+      const hidden = () => [...document.querySelectorAll('.gmx-tbtns [data-gmx-act="archive"], .gmx-tbtns [data-gmx-act="delete"], .gmx-tbtns [data-gmx-act="snooze"], .gmx-tail')].map((b) => b.hidden);
+      document.body.insertAdjacentHTML('afterbegin', '<div class="G-atb"><div data-tooltip="アーカイブ" data-id="bar-archive">A</div><div data-tooltip="削除" data-id="bar-delete">D</div><div data-tooltip="スヌーズ">S</div></div>');
       document.querySelector('tr.zA').classList.remove('aps');
       await wait(200);
       const split = hidden();
@@ -245,9 +314,11 @@ describe('content.js', { concurrency: 6 }, () => {
       await wait(200);
       const full = hidden();
       document.querySelector('.gmx-tbtns [data-gmx-act="archive"]').click();
+      await wait(700);
+      document.querySelector('.gmx-tbtns [data-gmx-act="delete"]')?.click();
       return { split, full, pressed: __pressed };
     });
-    assert.deepEqual(r, { split: [true, true, true, true], full: [false, false, false, false], pressed: ['bar-archive'] });
+    assert.deepEqual(r, { split: [true, true, true, true, true], full: [false, false, false, false, false], pressed: ['bar-archive', 'bar-delete'] });
   });
 
   test('転送を押した後に別のメールへ移っても、読んでいる位置を動かさない', async (t) => {

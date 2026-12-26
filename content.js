@@ -4,7 +4,7 @@
 //  - 新着メールのトーストを表示する
 //  - Ctrl+K (Mac は ⌘K) のコマンドパレットを提供する
 //  - 返信・転送の入力欄をインラインではなくポップアップで開く
-//  - 開いているメールの右上に、返信・転送・アーカイブ・スヌーズなどのボタンを 1 段にまとめて固定する
+//  - 開いているメールの右上に、返信・転送・アーカイブ・削除・スヌーズなどのボタンを 1 段にまとめて固定する
 // Gmail は Trusted Types を強制しているため innerHTML は使わず、DOM API だけで組み立てる。
 (() => {
   if (document.contentType !== 'text/html') return;
@@ -61,21 +61,36 @@
     sliders: 'M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6',
     close: 'M18 6 6 18 M6 6l12 12',
     layout: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18 M9 9h12',
-    replyAll: 'M7 17l-5-5 5-5 M12 17l-5-5 5-5 M22 18v-2a4 4 0 0 0-4-4H7',
-    archive: 'M21 8v13H3V8 M1 3h22v5H1z M10 12h4',
-    forward: 'M15 17l5-5-5-5 M4 18v-2a4 4 0 0 1 4-4h16',
   };
 
-  function icon(name) {
+  // Gmail のボタンと並べて置くものは、Gmail と同じ絵にする (Google の Material Symbols 20px、Apache-2.0)
+  const GMAIL_ICONS = {
+    replyAll:
+      'M306-300 96-510l210-210 51 51-159 159 159 159-51 51Zm438 90v-144q0-50-35-85t-85-35H426l123 123-51 51-210-210 210-210 51 51-123 123h198q80 0 136 56t56 136v144h-72Z',
+    // Material Symbols の forward は二重矢印なので、Gmail と同じになるよう reply を左右反転したもの
+    forward:
+      'M216-210v-144q0-50 35-85t85-35h342l-123 123 51 51 210-210-210-210-51 51 123 123H336q-80 0-136 56t-56 136v144h72Z',
+    archive:
+      'm480-276 144-144-51-51-57 57v-150h-72v150l-57-57-51 51 144 144ZM216-624v408h528v-408H216Zm0 480q-29.7 0-50.85-21.15Q144-186.3 144-216v-474q0-14 5.25-27T165-741l54-54q11-11 23.94-16 12.94-5 27.06-5h420q14.12 0 27.06 5T741-795l54 54q10.5 11 15.75 24t5.25 27v474q0 29.7-21.15 50.85Q773.7-144 744-144H216Zm6-552h516l-48-48H270l-48 48Zm258 276Z',
+    delete:
+      'M312-144q-29.7 0-50.85-21.15Q240-186.3 240-216v-480h-48v-72h192v-48h192v48h192v72h-48v479.57Q720-186 698.85-165T648-144H312Zm336-552H312v480h336v-480ZM384-288h72v-336h-72v336Zm120 0h72v-336h-72v336ZM312-696v480-480Z',
+    snooze:
+      'm614-310 51-51-149-149v-210h-72v240l170 170ZM480-96q-79.38 0-149.19-30T208.5-208.5Q156-261 126-330.96t-30-149.5Q96-560 126-630q30-70 82.5-122t122.46-82q69.96-30 149.5-30t149.55 30.24q70 30.24 121.79 82.08 51.78 51.84 81.99 121.92Q864-559.68 864-480q0 79.38-30 149.19T752-208.5Q700-156 629.87-126T480-96Zm0-384Zm.48 312q129.47 0 220.5-91.5Q792-351 792-480.48q0-129.47-91.02-220.5Q609.95-792 480.48-792 351-792 259.5-700.98 168-609.95 168-480.48 168-351 259.5-259.5T480.48-168Z',
+  };
+
+  function svgIcon(viewBox, cls, d) {
     const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('class', 'gmx-icon');
+    svg.setAttribute('viewBox', viewBox);
+    svg.setAttribute('class', cls);
     svg.setAttribute('aria-hidden', 'true');
     const path = document.createElementNS(SVG, 'path');
-    path.setAttribute('d', ICONS[name] || ICONS.mail);
+    path.setAttribute('d', d);
     svg.append(path);
     return svg;
   }
+
+  const icon = (name) => svgIcon('0 0 24 24', 'gmx-icon', ICONS[name] || ICONS.mail);
+  const gmailIcon = (name) => svgIcon('0 -960 960 960', 'gmx-gicon', GMAIL_ICONS[name]);
 
   // 差出人ごとに決まる頭文字と色相
   function identity(name, email) {
@@ -174,7 +189,7 @@
   const INTENT_MS = 3000;
   const REPLY_INTENT_MS = 8000;
   // Gmail のボタンの名前。返信ボタンのツールチップには、後ろにショートカットの表記 (U+202A で始まる) が付くことがある
-  const NAMES = { reply: '返信|Reply', replyAll: '全員に返信|Reply all', forward: '転送|Forward', archive: 'アーカイブ|Archive', snooze: 'スヌーズ|Snooze' };
+  const NAMES = { reply: '返信|Reply', replyAll: '全員に返信|Reply all', forward: '転送|Forward', archive: 'アーカイブ|Archive', delete: '削除|Delete', snooze: 'スヌーズ|Snooze' };
   const named = (...keys) => new RegExp(`^(${keys.map((k) => NAMES[k]).join('|')})$`);
   const REPLY_LABEL = new RegExp(`^(${NAMES.reply}|${NAMES.replyAll}|${NAMES.forward})(?=$|[\\s(\\u202a])`);
   let replyIntentUntil = 0;
@@ -401,8 +416,8 @@
 
   // ---------- メール右上のボタンを 1 段にまとめて固定する ----------
   // Gmail は件名の右 (印刷・別ウィンドウなど .hj) と差出人の行の右 (返信など td.acX) の 2 段にボタンを分けていて、
-  // 転送はスレッドの末尾、アーカイブとスヌーズは一覧の行か「その他」メニューにしかない。そこで最後のメールの差出人の行に
-  // 「全員に返信・転送・アーカイブ・スヌーズ」と .hj のボタンの写しを足し、.hj は隠す。行の固定は CSS (position: sticky)。
+  // 転送はスレッドの末尾、アーカイブ・削除・スヌーズは一覧の行か「その他」メニューにしかない。そこで最後のメールの差出人の行に
+  // 「全員に返信・転送・アーカイブ・削除・スヌーズ」と .hj のボタンの写しを足し、.hj は隠す。行の固定は CSS (position: sticky)。
   // 押すと Gmail 自身のボタンを押すだけなので、返信・転送は自動ポップアップにもそのままつながる。
   // 押す先のボタンが見つからない操作は出さない (全員に返信は宛先が複数のときだけ出る)。
   // 返信や転送を書いている間 (インラインでもポップアップでも)、Gmail は末尾の「転送」などを DOM から外すので、代わりに
@@ -411,20 +426,22 @@
   const THREAD_ACTIONS = [
     {
       id: 'replyAll',
-      icon: 'replyAll',
       label: t('btnReplyAll'),
       name: named('replyAll'),
       find: (box) => pill(box, named('replyAll')) || (replyAllThread === shownThread ? messageMenu(box) : null),
     },
-    { id: 'forward', icon: 'forward', label: t('btnForward'), name: named('forward'), find: (box) => pill(box, named('forward')) || messageMenu(box) },
-    { id: 'archive', icon: 'archive', label: t('btnArchive'), tail: true, find: () => rowButton(named('archive')) },
-    { id: 'snooze', icon: 'clock', label: t('btnSnooze'), tail: true, find: () => rowButton(named('snooze')) },
+    { id: 'forward', label: t('btnForward'), name: named('forward'), find: (box) => pill(box, named('forward')) || messageMenu(box) },
+    { id: 'archive', label: t('btnArchive'), row: true, tail: true, find: () => rowButton(named('archive')) },
+    // 返信の近くにあると押し間違えやすいので、スレッドの末尾には足さない
+    { id: 'delete', label: t('btnDelete'), row: true, find: () => (inTrash() ? null : rowButton(named('delete'))) },
+    { id: 'snooze', label: t('btnSnooze'), row: true, tail: true, find: () => rowButton(named('snooze')) },
   ];
   const REPLY_BUTTON = named('reply', 'replyAll');
   const MORE = /^(その他|More)/;
   let replyAllThread = null; // 末尾に「全員に返信」が出ていたスレッドの件名
 
-  const nameOf = (el) => (el.getAttribute('data-tooltip') || el.getAttribute('aria-label') || '').trim();
+  // 全画面表示のツールバーのボタンは、名前が title にしかない
+  const nameOf = (el) => (el.getAttribute('data-tooltip') || el.getAttribute('aria-label') || el.title || '').trim();
 
   // スレッド末尾の「全員に返信」「転送」(.ams)
   function pill(box, label) {
@@ -448,13 +465,16 @@
 
   function toolbarButton(label) {
     return (
-      [...document.querySelectorAll('.G-atb [data-tooltip], .G-atb [aria-label]')].find(
+      [...document.querySelectorAll('.G-atb [data-tooltip], .G-atb [aria-label], .G-atb [title]')].find(
         (el) => el.offsetParent && label.test(nameOf(el)),
       ) || null
     );
   }
 
-  // アーカイブとスヌーズの押し先。分割表示では、開いているメールの行にあるボタンを使う。ツールバーの操作は、
+  // ゴミ箱の中での削除は、完全な削除になるおそれがあるので出さない
+  const inTrash = () => /^#(trash\b|(search|advanced-search)\/.*(in(:|%3A)|subset=)trash\b)/i.test(location.hash);
+
+  // アーカイブ・削除・スヌーズの押し先。分割表示では、開いているメールの行にあるボタンを使う。ツールバーの操作は、
   // 一覧でほかのメールにチェックが入っているとそちらに効くので、一覧が見えている間は使わない。
   // 全画面表示では一覧がなく、ツールバーが開いているメールに効く
   function rowButton(label) {
@@ -506,7 +526,7 @@
     setTimeout(check, 100);
   }
 
-  // ダブルクリックの 2 回目は無視する。1 回目のアーカイブで次のメールが開いてそれも片付けたり、1 回目で末尾のボタンが外れると、2 回目が「その他」メニューから
+  // ダブルクリックの 2 回目は無視する。1 回目のアーカイブや削除で次のメールが開いてそれも片付けたり、1 回目で末尾のボタンが外れると、2 回目が「その他」メニューから
   // もう一度転送したり、開きかけのメニューを閉じたりするため
   const REPEAT_MS = 600;
   let lastAction = -REPEAT_MS;
@@ -517,7 +537,7 @@
     const box = btn.closest('.iY') || btn.closest('[role="main"]');
     const target = box && action.find(box);
     if (!target) return;
-    if (action.tail) {
+    if (action.row) {
       // 行のボタンは隠れているので、カーソルが乗ったことにしてから押す (スヌーズのメニューの位置が決まらず画面の左上に出るため)。
       // 押した後は、行がカーソルの乗った表示のまま残らないようにする
       target.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, view: window }));
@@ -557,7 +577,7 @@
     for (const action of THREAD_ACTIONS.filter((a) => a.tail)) {
       let btn = last.parentElement.querySelector(`.gmx-tail[data-gmx-act="${action.id}"]`);
       if (!btn) {
-        btn = h('button', { type: 'button', class: 'gmx-tail', 'data-gmx-act': action.id, onclick: () => runThreadAction(action, btn) }, icon(action.icon), action.label);
+        btn = h('button', { type: 'button', class: 'gmx-tail', 'data-gmx-act': action.id, onclick: () => runThreadAction(action, btn) }, gmailIcon(action.id), action.label);
         prev.after(btn);
       }
       prev = btn;
@@ -586,7 +606,7 @@
       // 差出人の行はクリックするとメールが畳まれるので、ボタンの操作を行に伝えない
       for (const type of ['mousedown', 'mouseup', 'click', 'keydown']) group.addEventListener(type, (e) => e.stopPropagation());
       for (const action of THREAD_ACTIONS) {
-        const btn = threadButton(action.id, action.label, icon(action.icon), () => runThreadAction(action, btn));
+        const btn = threadButton(action.id, action.label, gmailIcon(action.id), () => runThreadAction(action, btn));
         group.append(btn);
       }
       for (const tool of tools) {
@@ -633,6 +653,8 @@
     );
     gear.before(btn);
   }
+
+  addEventListener('hashchange', ensureThreadButtons); // ゴミ箱かどうかは URL で決まる
 
   function scan() {
     ensureHeaderButton();

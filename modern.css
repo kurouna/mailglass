@@ -1740,7 +1740,7 @@ html.gmx-popping .gA.gt:has(td.I5) {
 
 /* ================= メール右上のボタンを 1 段にまとめて固定する (content.js) =================
  * content.js が差出人の行にボタン (.gmx-tbtns) を足せたときだけ html に gmx-onerow を付ける。
- * ボタンの大きさと間隔は Gmail のもの (40px 角) にそろえる */
+ * アイコンの大きさは Gmail のもの (20px) にそろえる */
 
 html.gmx-onerow .byY .hj {
   display: none !important;
@@ -1795,17 +1795,27 @@ html.gmx-onerow .hx .gE.iv.gt .g3 {
   white-space: nowrap;
 }
 
+/* Gmail と同じ絵のアイコン (content.js の GMAIL_ICONS) */
+.gmx-gicon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  stroke: none;
+}
+
 .gmx-tbtns {
   display: flex;
   flex: none;
+  align-items: center;
 }
 
 .gmx-tbtns button {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  margin: 0 -4px 0 0;
+  width: 36px;
+  height: 36px;
+  margin: 0 -3px 0 0; /* 3 ペインでも差出人の名前が入るように、Gmail (40px) より間隔を詰める */
   padding: 0;
   border: 0;
   border-radius: 50%;

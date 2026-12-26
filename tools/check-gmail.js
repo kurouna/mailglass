@@ -44,6 +44,7 @@
     { name: 'Pinned header / 差出人の行の固定', cls: 'gmx-onerow', sel: ".hx [role='listitem'] .gE.iv.gt", probe: ".hx [role='listitem']", prop: 'position', value: 'sticky' },
     { name: 'Forward button / 右上の転送', cls: 'gmx-onerow', sel: ".gmx-tbtns [data-gmx-act='forward']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
     { name: 'Archive button / 右上のアーカイブ', cls: 'gmx-onerow', sel: ".gmx-tbtns [data-gmx-act='archive']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
+    { name: 'Delete button / 右上の削除 (ゴミ箱では出ない)', cls: 'gmx-onerow', sel: ".gmx-tbtns [data-gmx-act='delete']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
     { name: 'Snooze button / 右上のスヌーズ', cls: 'gmx-onerow', sel: ".gmx-tbtns [data-gmx-act='snooze']", probe: '.gmx-tbtns', prop: 'display', value: 'grid' },
     { name: 'Archive and Snooze at the end / 末尾のアーカイブとスヌーズ', cls: 'gmx-thread', sel: '.gmx-tail:not([hidden])', probe: '.gmx-onerow .amn .ams', prop: 'display', value: 'flex' },
   ];
