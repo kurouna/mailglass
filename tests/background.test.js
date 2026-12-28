@@ -12,14 +12,14 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 
 function load({ sync = {}, local = {}, feed = '', status = 200, tabs = [] } = {}) {
   const store = { sync, local };
-  const log = { notified: [], badge: '', color: '', fetched: [], alarms: new Set() };
+  const log = { notified: [], cleared: [], badge: '', color: '', fetched: [], alarms: new Set(), tabs: [], focused: [], options: 0, removed: [] };
   const area = (name) => ({
     get: async (keys) => {
       if (typeof keys === 'string') return keys in store[name] ? { [keys]: store[name][keys] } : {};
       return { ...keys, ...Object.fromEntries(Object.entries(store[name]).filter(([k]) => k in keys)) };
     },
     set: async (v) => void Object.assign(store[name], v),
-    remove: async () => {},
+    remove: async (keys) => void log.removed.push(...keys),
   });
   const ctx = {
     console, URL, setTimeout,
@@ -42,10 +42,15 @@ function load({ sync = {}, local = {}, feed = '', status = 200, tabs = [] } = {}
         setTitle: async () => {},
         onClicked: ev(),
       },
-      tabs: { query: async () => tabs, sendMessage: async () => ({ shown: true }) },
-      windows: { get: async () => ({ focused: true }) },
-      notifications: { create: (id, o) => log.notified.push({ id, ...o }), clear() {}, onClicked: ev() },
-      runtime: { onInstalled: ev(), onStartup: ev(), onMessage: ev() },
+      tabs: {
+        query: async () => tabs,
+        sendMessage: async () => ({ shown: true }),
+        update: async (id, o) => void log.tabs.push({ id, ...o }),
+        create: async (o) => void log.tabs.push({ created: true, ...o }),
+      },
+      windows: { get: async () => ({ focused: true }), update: async (id) => void log.focused.push(id) },
+      notifications: { create: (id, o) => log.notified.push({ id, ...o }), clear: (id) => log.cleared.push(id), onClicked: ev() },
+      runtime: { onInstalled: ev(), onStartup: ev(), onMessage: ev(), openOptionsPage: () => log.options++ },
     },
   };
   ctx.importScripts = (f) => vm.runInContext(read(f), ctx);
@@ -164,4 +169,69 @@ test('新着の確認をすばやくオン・オフしても、オフの間に�
   store.sync.notifyEnabled = true;
   await ctx.setupAlarm();
   assert.equal(log.alarms.size, 1);
+});
+
+const tick = () => new Promise((r) => setTimeout(r, 20));
+const GMAIL = 'https://mail.google.com/mail/u/0/';
+const clickNotice = async (id, tabs = []) => {
+  const { ctx, log } = load({ tabs });
+  ctx.chrome.notifications.onClicked.list[0](id);
+  await tick();
+  return plain(log);
+};
+
+test('通知を押すと、開いている Gmail のタブでメールを開く', async () => {
+  const log = await clickNotice('gmx|0|abc1|1700|0', [{ id: 7, windowId: 3, url: `${GMAIL}#inbox` }]);
+  assert.deepEqual(log.tabs, [{ id: 7, url: `${GMAIL}#all/abc1`, active: true }]);
+  assert.deepEqual([log.focused, log.cleared], [[3], ['gmx|0|abc1|1700|0']]);
+});
+
+test('通知を押したとき、Gmail のタブがなければ新しいタブで開く', async () => {
+  assert.deepEqual((await clickNotice('gmx|0|abc1|1700|0')).tabs, [{ created: true, url: `${GMAIL}#all/abc1` }]);
+  // まとめの通知にはメールの ID がない
+  assert.deepEqual((await clickNotice('gmx|0||1700|more')).tabs, [{ created: true, url: `${GMAIL}#inbox` }]);
+});
+
+test('通知を押したとき、URL の ? より後を変えて Gmail を読み込み直さない', async () => {
+  const log = await clickNotice('gmx|0|abc1|1700|0', [{ id: 7, windowId: 3, url: `${GMAIL}?tab=rm&ogbl#inbox` }]);
+  assert.equal(log.tabs[0].url, `${GMAIL}?tab=rm&ogbl#all/abc1`);
+});
+
+test('通知を押したとき、別ウィンドウで開いた作成画面やメールを置き換えない', async () => {
+  const popouts = [`${GMAIL}popout?ver=1&search=inbox&cvid=1`, `${GMAIL}?ui=2&view=btop&ver=1`].map((url, i) => ({ id: i, windowId: i, url }));
+  assert.deepEqual((await clickNotice('gmx|0|abc1|1700|0', popouts)).tabs, [{ created: true, url: `${GMAIL}#all/abc1` }]);
+  assert.equal((await clickNotice('gmx|0|abc1|1700|0', [...popouts, { id: 7, windowId: 3, url: `${GMAIL}#inbox` }])).tabs[0].id, 7);
+});
+
+test('テスト通知とほかの通知は、押してもタブを開かない', async () => {
+  const log = await clickNotice('gmx|test||1700');
+  assert.deepEqual([log.tabs, log.cleared], [[], ['gmx|test||1700']]);
+  assert.deepEqual((await clickNotice('other')).cleared, []);
+});
+
+test('アクセントカラーを変えたらバッジの色も変えるが、エラーの赤は残す', async () => {
+  for (const [badge, color] of [['3', '#00ff00'], ['!', '#b91c1c']]) {
+    const { ctx, log } = load();
+    Object.assign(log, { badge, color: '#b91c1c' });
+    ctx.chrome.storage.onChanged.list[0]({ accent: { newValue: '#00ff00' } }, 'sync');
+    await tick();
+    assert.equal(log.color, color);
+  }
+});
+
+test('設定画面からの依頼に応答する', async () => {
+  const { ctx, log } = load({ feed: feedOf([entry('a1')]), sync: { notifyEnabled: false } });
+  const ask = (type) => new Promise((r) => assert.equal(ctx.chrome.runtime.onMessage.list[0]({ type }, null, r), true));
+  assert.deepEqual(plain(await ask('gmx-check')), { ok: true, count: 1, error: '' });
+  assert.equal(log.badge, ''); // 新着の確認がオフなら、手動で確認してもバッジは出さない
+  assert.deepEqual(plain(await ask('gmx-test')), { ok: true });
+  assert.match(log.notified[0].id, /^gmx\|test\|/);
+  assert.equal(ctx.chrome.runtime.onMessage.list[0]({ type: 'gmx-options' }), false);
+  assert.equal(log.options, 1);
+});
+
+test('未読が 100 件以上ならバッジを 99+ にする', async () => {
+  const { ctx, log } = load({ feed: feedOf([entry('a1')], 100) });
+  await ctx.checkAll();
+  assert.equal(log.badge, '99+');
 });

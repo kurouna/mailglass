@@ -186,14 +186,19 @@ async function runCheck(force) {
 
 async function openMail(account, messageId) {
   const base = `https://mail.google.com/mail/u/${account}/`;
-  const url = messageId ? `${base}#all/${messageId}` : `${base}#inbox`;
+  const hash = messageId ? `#all/${messageId}` : '#inbox';
   const tabs = await chrome.tabs.query({ url: `${base}*` });
-  const tab = tabs[0];
+  // 別ウィンドウで開いた作成画面やメール (/popout、?view=btop) は、書きかけの内容ごと置き換えてしまうので使わない
+  const tab = tabs.find((x) => {
+    const u = new URL(x.url);
+    return u.pathname === new URL(base).pathname && !u.searchParams.has('view');
+  });
   if (tab) {
-    await chrome.tabs.update(tab.id, { url, active: true });
+    // # より前 (?tab=rm など) を変えると Gmail 全体が読み込み直されるので、そのまま残す
+    await chrome.tabs.update(tab.id, { url: tab.url.split('#')[0] + hash, active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
   } else {
-    await chrome.tabs.create({ url });
+    await chrome.tabs.create({ url: base + hash });
   }
 }
 

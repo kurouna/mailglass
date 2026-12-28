@@ -423,6 +423,223 @@ describe('content.js', { concurrency: 6 }, () => {
     });
   }
 
+  // × で閉じてインラインに戻った下書きを、いまのスレッドに置く
+  const keepDraft = () => {
+    window.__popped = [];
+    window.__draft = (id) => {
+      const t = document.createElement('template');
+      t.innerHTML = `<div class="gA gt" id="${id}"><table><tbody><tr><td class="I5"><div class="gmx-edit" contenteditable="true">x</div><div class="SB" role="button" style="width:20px;height:20px">p</div></td></tr></tbody></table></div>`;
+      const el = t.content.firstElementChild;
+      el.querySelector('.SB').addEventListener('click', () => {
+        __popped.push(id);
+        el.remove();
+      });
+      document.querySelector('.hx').append(el);
+      return el;
+    };
+    __draft('old');
+  };
+  const popped = async (page, ms = 500) => (await sleep(ms), page.eval('__popped'));
+  const REPLY = 'td.acX button';
+
+  for (const k of ['r', 'a', 'f']) {
+    test(`× で閉じた下書きは、${k} キーを押しただけではポップアップせず、隠れもしない`, async (t) => {
+      const page = await gmail(t);
+      await settle(page);
+      await page.run(keepDraft);
+      await page.run(key, k);
+      assert.deepEqual(await popped(page), []);
+      assert.ok((await page.eval(`document.getElementById('old').offsetHeight`)) > 0);
+    });
+  }
+
+  test('別の返信を始めたときは、新しい入力欄だけをポップアップする', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run(keepDraft);
+    await page.run(down, REPLY);
+    await page.run(() => void __draft('new'));
+    assert.deepEqual(await popped(page), ['new']);
+  });
+
+  test('× で閉じた下書きでも、返信を押して Gmail がその欄を使ったときはポップアップする', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run(keepDraft);
+    await page.run(down, 'tr.zA .yX'); // 開いているスレッドの行をクリックした後でも
+    await page.run(down, REPLY);
+    await page.run(() => document.querySelector('#old .gmx-edit').focus());
+    assert.deepEqual(await popped(page), ['old']);
+  });
+
+  test('返信をダブルクリックしても、新しい入力欄をポップアップする', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run(() => (window.__popped = []));
+    await page.run(keepDraft);
+    await page.run(() => document.getElementById('old').remove());
+    await page.run((sel) => {
+      const press = () => document.querySelector(sel).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+      press();
+      __draft('new');
+      press();
+    }, REPLY);
+    assert.deepEqual(await popped(page), ['new']);
+  });
+
+  // 返信の操作をしても入力欄が出なかった後で、別の操作をして次のスレッドへ移る
+  for (const [name, act] of [
+    ['# で削除し', (page) => page.run(key, '#')],
+    ['削除のボタンを押し', (page) => page.run(down, '#del')],
+    ['一覧の行を開いてから # で削除し', async (page) => (await page.run(down, 'tr.zA .yX'), page.run(key, '#'))],
+  ]) {
+    test(`返信の操作の直後に${name}て次へ移っても、下書きをポップアップしない`, async (t) => {
+      const page = await gmail(t);
+      await settle(page);
+      await page.run((html) => document.body.insertAdjacentHTML('beforeend', html), DELETE);
+      await page.run(key, 'r');
+      await act(page);
+      assert.equal(await page.run(showDraft), 0);
+      assert.equal(await page.eval(popping), false);
+    });
+  }
+
+  for (const [name, close] of [
+    ['×', (page) => page.run(down, '[role="dialog"] [role="button"]')],
+    ['Esc', (page) => page.run(key, 'Escape')],
+  ]) {
+    for (const [start, sel] of [['返信の操作', REPLY], ['開いている行のクリック', 'tr.zA .yX']]) {
+      test(`${start}の直後に作成画面を${name}で閉じても、戻った下書きをポップアップしない`, async (t) => {
+        const page = await gmail(t);
+        await settle(page);
+        await page.run(keepDraft);
+        await page.run(() => document.getElementById('old').remove());
+        await page.run(focusEditor);
+        await page.run(() => document.getElementById('editor').insertAdjacentHTML('afterend', '<div role="button">×</div>'));
+        await page.run(down, sel);
+        await close(page);
+        await page.run(() => void __draft('back'));
+        assert.deepEqual(await popped(page), []);
+      });
+    }
+  }
+
+  // スレッドが切り替わらない操作をした後、自動で次へ移る
+  for (const [name, act] of [
+    ['メニューの項目を Enter で選んだ', async (page) => {
+      await page.run(() => document.body.insertAdjacentHTML('beforeend', '<div role="menu" id="gmx-menu" tabindex="0">m</div>'));
+      await page.run(() => document.getElementById('gmx-menu').focus());
+      await page.run(key, 'Enter');
+    }],
+    ['開いている行をクリックし、ボタンを Space で押した', async (page) => {
+      await page.run((html) => document.body.insertAdjacentHTML('beforeend', html), DELETE);
+      await page.run(down, 'tr.zA .yX');
+      await page.run(() => Object.assign(document.getElementById('del'), { tabIndex: 0 }).focus());
+      await page.run(key, ' ');
+    }],
+    ['開いている行をラベルへドラッグした', async (page) => {
+      await page.run(down, 'tr.zA .yX');
+      await page.run(() => document.querySelector('.aAv').dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 })));
+    }],
+    ['開いている行を Ctrl+クリックした', (page) => page.run(() => document.querySelector('tr.zA .yX').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, ctrlKey: true })))],
+    ['件名が「Reply」で始まる行をクリックしてから # で削除した', async (page) => {
+      await page.run(() => (document.querySelector('tr.zA .yX').innerHTML = '<div role="link" class="xS">Reply needed</div>'));
+      await page.run(down, 'tr.zA .xS');
+      await page.run(key, '#');
+    }],
+  ]) {
+    test(`${name}後、自動で次へ移っても、下書きをポップアップしない`, async (t) => {
+      const page = await gmail(t);
+      await settle(page);
+      await act(page);
+      assert.equal(await page.run(showDraft), 0);
+    });
+  }
+
+  test('件名が「Reply」で始まる行をクリックして開いた下書きは、ポップアップする', async (t) => {
+    const page = await gmail(t);
+    await page.run(() => (document.querySelector('tr.zA .yX').innerHTML = '<div role="link" class="xS">Reply needed</div>'));
+    await page.run(down, 'tr.zA .xS');
+    assert.equal(await page.run(showDraft), 1);
+  });
+
+  test('開いている行をクリックしてから時間がたって描き直されても、下書きをポップアップしない', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run(down, 'tr.zA .yX');
+    await page.run(() => {
+      const now = Date.now.bind(Date);
+      Date.now = () => now() + 60000;
+    });
+    assert.equal(await page.run(showDraft), 0);
+  });
+
+  for (const [type, n] of [['navigate', 1], ['reload', 0], ['back_forward', 0]]) {
+    test(`通知の URL のページは、${type} で開いたとき${n ? 'だけ' : 'は'}下書きをポップアップ${n ? 'する' : 'しない'}`, async (t) => {
+      const page = await open(t);
+      await page.run((type) => {
+        performance.getEntriesByType = () => [{ type }];
+        location.hash = '#all/abc1';
+      }, type);
+      await page.eval('__load()');
+      await page.run(() => document.body.insertAdjacentHTML('beforeend', '<i></i>'));
+      await page.run(buildGmail);
+      // 最初に出るスレッドに下書きがある
+      await page.run(() => document.getElementById('pane').replaceChildren());
+      assert.equal(await page.run(showDraft), n);
+    });
+  }
+
+  const focusDraft = () => document.querySelector('td.I5 .gmx-edit').focus();
+
+  test('スレッドの中の別のメールを削除して、下書きにフォーカスが移っても、ポップアップしない', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run((html) => document.body.insertAdjacentHTML('beforeend', html), DELETE);
+    await page.run(keepDraft);
+    await page.run(down, '#del');
+    await page.run(() => {
+      // Gmail が残りのメールを描き直し、下書きにフォーカスを移す
+      document.getElementById('old').remove();
+      __draft('redrawn');
+    });
+    await page.run(focusDraft);
+    assert.deepEqual(await popped(page), []);
+  });
+
+  for (const k of ['n', 'p', 'j', 'k', 'ArrowDown', 'ArrowUp', 'Tab']) {
+    test(`${k} キーで下書きに移っても、ポップアップしない`, async (t) => {
+      const page = await gmail(t);
+      await settle(page);
+      await page.run(keepDraft);
+      // スレッドの中で下書きにフォーカスが移る。直前に返信のキーを押していても同じ
+      for (const before of [null, 'r']) {
+        if (before) await page.run(key, before);
+        await page.run(key, k);
+        await page.run(focusDraft);
+        assert.deepEqual(await popped(page), []);
+        await page.run(() => document.activeElement.blur());
+      }
+      // 下書きのある別のスレッドに移る。直前に、開いている行をクリックしていても同じ
+      await page.run(down, 'tr.zA .yX');
+      await page.run(key, k);
+      assert.equal(await page.run(showDraft), 0);
+    });
+  }
+
+  test('下書きに移ってから Enter や o を押しても、ポップアップしない', async (t) => {
+    const page = await gmail(t);
+    await settle(page);
+    await page.run(keepDraft);
+    for (const k of ['Enter', 'o']) {
+      await page.run(key, 'n');
+      await page.run(key, k);
+      await page.run(focusDraft);
+      assert.deepEqual(await popped(page), []);
+      await page.run(() => document.activeElement.blur());
+    }
+  });
+
   test('新着のポップアップから開いたスレッドの下書きはポップアップする', async (t) => {
     const page = await gmail(t);
     await settle(page);
@@ -557,5 +774,192 @@ describe('content.js', { concurrency: 6 }, () => {
     assert.equal(await page.eval(selected), 4);
     await page.run(move, 6, 105);
     assert.equal(await page.eval(selected), 6);
+  });
+
+  const isOpen = `!!document.querySelector('.gmx-overlay')`;
+  const search = (text) => {
+    const input = document.querySelector('.gmx-palette-input');
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+  };
+  // パレットを開く前にフォーカスがあったものの代わり
+  const focusRow = () => {
+    const el = Object.assign(document.createElement('div'), { id: 'gmx-before', tabIndex: 0 });
+    document.body.append(el);
+    el.focus();
+  };
+
+  test('コマンドパレットの Enter で、フォルダやラベルへ移り、メールを検索する', async (t) => {
+    const page = await gmail(t);
+    for (const [text, hash] of [['sent', '#sent'], ['tokyo', '#label/Work%2FTokyo'], ['  見積 & 50%  ', '#search/%E8%A6%8B%E7%A9%8D%20%26%2050%25']]) {
+      await palette(page);
+      await page.run(search, text);
+      await page.run(key, 'Enter');
+      assert.deepEqual([await page.eval('location.hash'), await page.eval(isOpen)], [hash, false]);
+    }
+  });
+
+  test('コマンドパレットの項目をクリックして選べる', async (t) => {
+    const page = await gmail(t);
+    await palette(page);
+    const [x, y] = await page.run(() => {
+      const b = document.querySelectorAll('.gmx-item')[2].getBoundingClientRect();
+      return [b.x + 60, b.y + b.height / 2];
+    });
+    await page.click(x, y);
+    assert.deepEqual([await page.eval('location.hash'), await page.eval(isOpen)], ['#starred', false]);
+  });
+
+  test('コマンドパレットを Esc か背景のクリックで閉じると、元の場所にフォーカスを戻す', async (t) => {
+    const page = await gmail(t);
+    await page.run(focusRow);
+    for (const close of [() => page.run(key, 'Escape'), async () => page.click(5, (await page.eval('innerHeight')) - 5), () => palette(page)]) {
+      await palette(page);
+      assert.equal(await page.eval(`document.activeElement.className`), 'gmx-palette-input');
+      await close();
+      assert.deepEqual([await page.eval(isOpen), await page.eval('document.activeElement.id')], [false, 'gmx-before']);
+    }
+  });
+
+  test('コマンドパレットの余白を押しても、キー入力が Gmail に流れない', async (t) => {
+    const page = await gmail(t);
+    await palette(page);
+    const [x, y] = await page.run(() => {
+      const b = document.querySelector('.gmx-palette-foot').getBoundingClientRect();
+      return [b.right - 20, b.y + b.height / 2];
+    });
+    await page.click(x, y);
+    assert.equal(await page.eval(`document.activeElement.className`), 'gmx-palette-input');
+    await page.run(() => {
+      window.__leaked = 0;
+      document.addEventListener('keydown', () => __leaked++);
+    });
+    await page.run(key, 'e');
+    await page.run(key, 'Escape');
+    assert.deepEqual([await page.eval('__leaked'), await page.eval(isOpen)], [0, false]);
+  });
+
+  test('変換中のキーは、コマンドパレットの操作にしない', async (t) => {
+    const page = await gmail(t);
+    await palette(page);
+    for (const k of ['ArrowDown', 'Enter', 'Escape']) await page.run(key, k, { isComposing: true });
+    assert.deepEqual([await page.eval(isOpen), await page.eval(selected), await page.eval('location.hash')], [true, 0, '']);
+  });
+
+  test('入力中と、設定がオフのときの Ctrl+K は Gmail に任せる', async (t) => {
+    const page = await gmail(t);
+    const pressK = () => {
+      const e = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+      document.activeElement.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    for (const html of ['input', 'textarea', 'div']) {
+      await page.run((tag) => {
+        const el = document.createElement(tag);
+        if (tag === 'div') el.contentEditable = 'true';
+        document.body.append(el);
+        el.focus();
+      }, html);
+      assert.deepEqual([await page.run(pressK), await page.eval(isOpen)], [false, false], html);
+    }
+    await page.run(() => document.activeElement.blur());
+    await page.run(() => __setStore('sync', { palette: false }));
+    assert.deepEqual([await page.run(pressK), await page.eval(isOpen)], [false, false]);
+    await page.run(() => __setStore('sync', { palette: true }));
+    assert.deepEqual([await page.run(pressK), await page.eval(isOpen)], [true, true]);
+  });
+
+  for (const [name, at, expected] of [
+    ['下に入るときはボタンの下', { left: 300, top: 100 }, { left: 300, top: 134 }],
+    ['下に入らないときはボタンの上', { left: 300, top: 700 }, { left: 300, top: 496 }],
+    ['右端では画面の中に収まる位置', { left: 1200, top: 100 }, { left: 972, top: 134 }],
+  ]) {
+    test(`スヌーズのメニューは、${name}に出す`, async (t) => {
+      const page = await gmail(t);
+      const r = await page.run(async (at) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const li = document.querySelector('[data-id="row-snooze"]');
+        const log = [];
+        for (const type of ['mouseover', 'mousedown', 'click', 'mouseout']) li.addEventListener(type, () => log.push(type));
+        // Gmail は少し遅れて、押した要素の近くにメニューを出す
+        li.addEventListener('click', () => setTimeout(() => {
+          const menu = document.createElement('div');
+          menu.setAttribute('role', 'menu');
+          menu.style.cssText = 'position:absolute;left:0;top:0;width:300px;height:200px';
+          document.body.append(menu);
+          log.push('menu');
+        }, 100));
+        const btn = document.querySelector('.gmx-tbtns [data-gmx-act="snooze"]');
+        btn.getBoundingClientRect = () => new DOMRect(at.left, at.top, 30, 30);
+        btn.click();
+        await wait(400);
+        const b = document.querySelector('[role="menu"]').getBoundingClientRect();
+        return { log, at: { left: b.left, top: b.top }, size: [innerWidth, innerHeight] };
+      }, at);
+      const [w, h] = r.size;
+      assert.deepEqual(r.log, ['mouseover', 'mousedown', 'click', 'menu', 'mouseout']);
+      if (at.left === 1200) expected.left = w - 308;
+      assert.ok(at.top === 100 || at.top + 234 > h);
+      assert.deepEqual(r.at, expected);
+    });
+  }
+
+  test('Gmail のヘッダーの文字色に合わせて、ダークテーマを切り替えて控える', async (t) => {
+    const page = await gmail(t);
+    const state = `[document.documentElement.classList.contains('gmx-dark'), __store.local.gmxDark]`;
+    assert.deepEqual(await page.eval(state), [false, false]);
+    for (const [color, dark] of [['#e8eaed', true], ['#1f1f1f', false]]) {
+      await page.run((c) => {
+        const style = document.createElement('style'); // Gmail はテーマの切り替えで head に <style> を足す
+        style.textContent = `header[role="banner"] { color: ${c}; }`;
+        document.head.append(style);
+      }, color);
+      await sleep(200);
+      assert.deepEqual(await page.eval(state), [dark, dark]);
+    }
+  });
+
+  test('前回のテーマを、Gmail のヘッダーができる前に当てる', async (t) => {
+    const page = await open(t, { local: { gmxDark: true } });
+    await page.eval('__load()');
+    assert.equal(await page.eval(`document.documentElement.classList.contains('gmx-dark')`), true);
+  });
+
+  test('スレッドの差出人は、写真がないときだけ一覧と同じ頭文字にする', async (t) => {
+    const page = await gmail(t);
+    await page.run(() => {
+      const pixel = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+      const item = document.querySelector('[role="listitem"]');
+      const box = Object.assign(document.createElement('div'), { className: 'aCi' });
+      const img = Object.assign(document.createElement('img'), { className: 'ajn', src: `${pixel}#profile_mask2.png` });
+      img.setAttribute('jid', 'ken@example.com');
+      box.append(img);
+      const who = Object.assign(document.createElement('span'), { className: 'gD' });
+      who.setAttribute('email', 'ken@example.com');
+      who.setAttribute('name', '【田中】 健');
+      item.prepend(box, who);
+      window.__photo = () => (img.src = pixel);
+    });
+    await sleep(200);
+    const state = () => {
+      const [box, cell] = ['.aCi', 'td.oZ-x3'].map((s) => document.querySelector(s));
+      return [box.dataset.gmxI || '', box.style.getPropertyValue('--gmx-h') === cell.style.getPropertyValue('--gmx-h')];
+    };
+    assert.deepEqual(await page.run(state), ['田', true]);
+    await page.eval('__photo()'); // src が変わるだけで、要素は増えない
+    await sleep(200);
+    assert.deepEqual(await page.run(state), ['', false]);
+  });
+
+  test('ほかのアカウントの新着は出さず、テスト通知はアカウントを問わず出す', async (t) => {
+    const page = await gmail(t);
+    const send = (msg) => {
+      let res;
+      __onMessage[0]({ type: 'gmx-new-mail', entries: [{ from: 'x', email: 'x@example.com', title: 't', summary: '', messageId: '' }], ...msg }, null, (r) => (res = r));
+      return res.shown;
+    };
+    assert.deepEqual([await page.run(send, { account: '1' }), await page.run(send, { test: true })], [false, true]);
+    await page.run(() => __setStore('sync', { toasts: false }));
+    assert.equal(await page.run(send, { account: '0' }), false);
   });
 });

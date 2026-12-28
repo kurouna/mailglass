@@ -85,6 +85,10 @@ async function launch() {
       // 関数をページの中で実行する。引数と戻り値は JSON にできるものだけ
       run: (fn, ...a) => evaluate(`(${fn})(...${JSON.stringify(a)})`),
       eval: evaluate,
+      // 本物のマウス操作。フォーカスの移動など、ブラウザの既定の動作も起きる
+      async click(x, y) {
+        for (const type of ['mousePressed', 'mouseReleased']) await call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+      },
       init: (source) => call('Page.addScriptToEvaluateOnNewDocument', { source }),
       async goto(url) {
         await call('Page.navigate', { url: origin + url });

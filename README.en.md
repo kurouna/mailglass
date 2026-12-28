@@ -116,6 +116,7 @@ Click the extension's toolbar icon, or the button to the left of the gear in Gma
 
 ## Changelog
 
+- **1.4.1** (2026-12-28): Fixed saved reply drafts popping up when you did not mean to open them, for example after replying and quickly deleting the thread, pressing r / a / f in a thread with a draft, or dragging the open message to a label. Clicking an empty part of the command palette no longer disables Esc or sends your typing to Gmail. Clicking a desktop notification no longer replaces a message you are writing in a separate window or reloads Gmail.
 - **1.4.0** (2026-12-26): Added Delete to the buttons at the top right of the message. It moves the whole conversation to Trash and is hidden while you are in Trash. The added buttons now use the same icons as Gmail. Fixed Archive missing when a message is open in the full view.
 - **1.3.2** (2026-12-26): Fixed saved reply drafts popping up by themselves when Gmail moved to the next thread after a delete, an archive or a discarded draft. Drafts now open in a popup only when you open the thread yourself.
 - **1.3.1** (2026-12-26): Fixed the sender name being cut off by the top right buttons when the message is narrow. The date is now shortened before the name.

@@ -191,83 +191,123 @@
   // Gmail のボタンの名前。返信ボタンのツールチップには、後ろにショートカットの表記 (U+202A で始まる) が付くことがある
   const NAMES = { reply: '返信|Reply', replyAll: '全員に返信|Reply all', forward: '転送|Forward', archive: 'アーカイブ|Archive', delete: '削除|Delete', snooze: 'スヌーズ|Snooze' };
   const named = (...keys) => new RegExp(`^(${keys.map((k) => NAMES[k]).join('|')})$`);
-  const REPLY_LABEL = new RegExp(`^(${NAMES.reply}|${NAMES.replyAll}|${NAMES.forward})(?=$|[\\s(\\u202a])`);
+  const REPLY_LABEL = new RegExp(`^(${NAMES.reply}|${NAMES.replyAll}|${NAMES.forward})(?=$|\\s*[(\\u202a])`);
   let replyIntentUntil = 0;
   let intentTimer = 0;
   let intentPoll = 0;
-  let openedByUser = false; // スレッドを開く操作をして、まだ表示されていないか
+  const OPENED_MS = 10000; // スレッドを開く操作をしてから、表示されるまで待つ時間
+  let openedUntil = 0; // スレッドを開く操作をして、まだ表示されていない間だけ、その期限
   let intentIsOpen = false; // いまの待ち時間が、返信の操作ではなくスレッドを開いたことによるものか
+  let intentThread = null; // 待ち時間を始めたスレッド。自動で別のスレッドに移ったら待つのをやめる
+  let reuseKept = false; // 前からある下書きも、Gmail がフォーカスを移したら (使い回したら) 移してよいか
 
   function startReplyIntent(ms = INTENT_MS) {
     if (!settings.popoutReply) return;
-    intentIsOpen = ms === INTENT_MS && (intentIsOpen || Date.now() > replyIntentUntil);
-    // 返信の操作で延ばした待ち時間を、そのあとのスレッドの描き直しで縮めない
-    const until = Math.max(replyIntentUntil, Date.now() + ms);
-    replyIntentUntil = until;
+    const again = !intentIsOpen && Date.now() < replyIntentUntil; // 返信のダブルクリックなど
+    intentIsOpen = ms === INTENT_MS;
+    if (!intentIsOpen) {
+      if (!again) keepDrafts();
+      reuseKept = true;
+    }
+    intentThread = threadId(shownThread);
+    replyIntentUntil = Date.now() + ms;
     root.classList.add('gmx-popping');
     clearTimeout(intentTimer);
-    intentTimer = setTimeout(endReplyIntent, until - Date.now());
+    intentTimer = setTimeout(endReplyIntent, ms);
     // 入力欄が出たらすぐに移したいので、待っている間は MutationObserver とは別に 100ms ごとに見る
     if (!intentPoll) intentPoll = setInterval(popoutReplies, 100);
-    popoutReplies();
   }
 
   function endReplyIntent() {
     replyIntentUntil = 0;
     intentIsOpen = false;
+    reuseKept = false;
     clearTimeout(intentTimer);
     clearInterval(intentPoll);
     intentPoll = 0;
     root.classList.remove('gmx-popping');
   }
 
+  // いま出ている下書き (× で閉じてインラインに戻ったもの) に印を付け、操作に関係なく移さないようにする。
+  // 別のスレッドへ切り替える間も画面に残るし、返信の操作で新しく出る入力欄とも区別できないため。
+  // 同じメールにもう一度返信すると Gmail は前の下書きを使い回すので、そのときだけは移す (reuseKept)
+  function keepDrafts() {
+    for (const cell of document.querySelectorAll('td.I5')) if (!cell.closest('[role="dialog"]')) cell.dataset.gmxKept = '';
+  }
+
   function markOpened() {
-    openedByUser = true;
-    // いま開いているスレッドに残っている下書き (× で閉じてインラインに戻ったもの) は、
-    // 別のスレッドへ切り替える間も画面に残るので、ポップアウトしないよう印を付けておく
-    for (const btn of document.querySelectorAll('td.I5 .SB[role="button"]')) btn.dataset.gmxPopped = 'stale';
+    endReplyIntent();
+    openedUntil = Date.now() + OPENED_MS;
+    keepDrafts();
   }
 
   // 開いたあとに別の操作 (削除など) をしたら、次に出るスレッドは自分で開いたものとはみなさない
   function forgetOpened() {
-    openedByUser = false;
+    openedUntil = 0;
+    reuseKept = false;
     if (intentIsOpen) endReplyIntent();
   }
 
+  // 返信の入力欄を待つのもやめる
+  function cancelIntents() {
+    forgetOpened();
+    endReplyIntent();
+  }
+
   // スレッドを開く操作と、開いたことを取り消す操作を見分ける。返信の検知より先に登録しておく
-  const CONTROL = '[role="button"], [role="menuitem"], [role="link"], [role*="dialog"], button, a, li, td.bq4';
+  const CONTROL = '[role="button"], [role="menuitem"], [role="menu"], [role="link"], [role*="dialog"], button, a, li, td.bq4, td.I5';
+  const onControl = (target) => target instanceof Element && !!target.closest(CONTROL);
+  let pressedRow = null;
   addEventListener(
     'mousedown',
     (e) => {
+      pressedRow = null;
       // press() が送る操作 (ポップアウトのボタン) は、自分の操作ではないので除く
-      if (e.button === 0 && !pressing && e.target instanceof Element && e.target.closest(CONTROL)) forgetOpened();
+      if (e.button !== 0 || pressing || !onControl(e.target)) return;
+      if (isReplyTrigger(e.target)) forgetOpened();
+      else cancelIntents();
+    },
+    true,
+  );
+  // 行をラベルなどへドラッグしたときは、開いたことにしない
+  addEventListener(
+    'mouseup',
+    (e) => {
+      if (pressedRow && !pressing && !pressedRow.contains(e.target)) cancelIntents();
+      pressedRow = null;
     },
     true,
   );
   addEventListener(
     'keydown',
     (e) => {
-      // 本文欄からの送信 (Ctrl+Enter) と破棄 (Ctrl+Shift+D) のあとも、次のスレッドへ移ることがある
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || (e.shiftKey && e.key.toLowerCase() === 'd'))) return forgetOpened();
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (e.isComposing || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+      // 本文欄からの送信 (Ctrl+Enter) と破棄 (Ctrl+Shift+D) のあとも、次のスレッドへ移ることがある。Esc は作成画面を閉じる
+      if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || (e.shiftKey && e.key.toLowerCase() === 'd')))) return cancelIntents();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target;
       if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if ((e.key === 'Enter' || e.key === 'o') && !(target instanceof Element && target.closest(CONTROL))) markOpened();
-      else if (e.key !== ' ' && (e.key.length === 1 || ['Enter', 'Delete', 'Backspace'].includes(e.key))) forgetOpened();
+      const control = onControl(target);
+      if ((e.key === 'Enter' || e.key === 'o') && !control) markOpened();
+      else if (control && (e.key === 'Enter' || e.key === ' ') && !isReplyTrigger(target)) cancelIntents();
+      // 移動のキー (j、n、矢印など) も含む。返信の入力欄は、待っている間に文字を打っても移したいので、やめない
+      else if (control || e.key !== ' ') forgetOpened();
     },
     true,
   );
 
   // 新着のポップアップとデスクトップ通知は、URL を #all/<メッセージ ID> にしてスレッドを開く
   const NOTICE_HASH = /#all\/[0-9a-f]+$/i;
-  if (NOTICE_HASH.test(location.href)) openedByUser = true;
+  // 再読み込みや「戻る」で同じ URL を開き直したときは除く
+  if (NOTICE_HASH.test(location.href) && performance.getEntriesByType('navigation')[0]?.type === 'navigate') openedUntil = Infinity;
   addEventListener('hashchange', (e) => {
     if (NOTICE_HASH.test(e.newURL)) markOpened();
   });
 
   function isReplyTrigger(target) {
     const el = target instanceof Element && target.closest('[role="button"], [role="menuitem"], [role="link"], button, .ams');
-    if (!el || el.closest('[role="dialog"], td.I5')) return false; // 作成欄の中のボタン (返信の種類など) は除く
+    // 作成欄の中のボタン (返信の種類など) と、一覧の行 (件名も role="link") は除く
+    if (!el || el.closest('[role="dialog"], td.I5, tr.zA')) return false;
     const label = (el.getAttribute('aria-label') || el.getAttribute('data-tooltip') || el.textContent || '').trim();
     return REPLY_LABEL.test(label);
   }
@@ -304,6 +344,8 @@
       if (e.button !== 0 || !(target instanceof Element)) return;
       const row = target.closest('tr.zA');
       if (!row || target.closest('td.oZ-x3, td.apU, td.bq4, [role="checkbox"], [role="button"]')) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // 選択や別ウィンドウで開く操作
+      pressedRow = row;
       markOpened();
       startReplyIntent();
     },
@@ -315,22 +357,28 @@
   // 行のクリックから 3 秒以上かかったときも拾うため。× で閉じただけでは件名は描き直されない。
   let shownThread = null;
 
+  const threadId = (h2) => h2?.getAttribute('data-legacy-thread-id') || h2?.textContent || null;
+
   function watchThread() {
     const h2 = [...document.querySelectorAll('h2.hP')].find((el) => el.offsetParent) || null;
     if (h2 === shownThread) return;
     shownThread = h2;
     root.classList.toggle('gmx-thread', !!h2);
-    if (h2 && openedByUser) {
-      openedByUser = false; // 1 回の操作で移すのは、開いたスレッドだけ
+    if (!h2) return;
+    if (Date.now() < openedUntil) {
+      openedUntil = 0; // 1 回の操作で移すのは、開いたスレッドだけ
       startReplyIntent(); // 保存済みの下書きがあればポップアップへ
-    }
+    } else if (threadId(h2) !== intentThread) endReplyIntent();
   }
 
   function popoutReplies() {
+    watchThread(); // 別のスレッドに移っていたら、その下書きは移さない
     if (!settings.popoutReply || Date.now() > replyIntentUntil) return;
     for (const btn of document.querySelectorAll('td.I5 .SB[role="button"]')) {
       // 隠れている複製や、処理中のボタンは押さない
       if (!btn.offsetWidth || btn.dataset.gmxPopped || btn.closest('[role="dialog"]')) continue;
+      const kept = btn.closest('td.I5[data-gmx-kept]');
+      if (kept && !(reuseKept && kept.contains(document.activeElement))) continue;
       btn.dataset.gmxPopped = '1';
       tryPopout(btn, 0);
     }
@@ -413,6 +461,15 @@
       if (box.style.getPropertyValue('--gmx-h') !== hue) box.style.setProperty('--gmx-h', hue);
     }
   }
+
+  // src が変わっただけでは MutationObserver に届かないので、画像の読み込みで知る (load は window までは届かない)
+  document.addEventListener(
+    'load',
+    (e) => {
+      if (e.target instanceof Element && e.target.matches('.aCi img.ajn')) scanThreadAvatars();
+    },
+    true,
+  );
 
   // ---------- メール右上のボタンを 1 段にまとめて固定する ----------
   // Gmail は件名の右 (印刷・別ウィンドウなど .hj) と差出人の行の右 (返信など td.acX) の 2 段にボタンを分けていて、
@@ -929,7 +986,14 @@
     const key = (k, text) => h('span', null, h('span', { class: 'gmx-kbd' }, k), text);
     overlay = h(
       'div',
-      { class: 'gmx-overlay', onmousedown: (e) => e.target === overlay && closePalette() },
+      {
+        class: 'gmx-overlay',
+        onmousedown: (e) => {
+          // 入力欄からフォーカスが外れると、Esc が効かず、キー入力が Gmail のショートカットに流れてしまう
+          if (e.target !== input) e.preventDefault();
+          if (e.target === overlay) closePalette();
+        },
+      },
       h(
         'div',
         { class: 'gmx-palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('paletteLabel') },

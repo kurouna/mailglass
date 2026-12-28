@@ -1731,7 +1731,8 @@ html.gmx-motion tr.zA:active::before {
 
 /* ---------- 返信を自動でポップアップにする間、インラインの入力欄を見せない ---------- */
 /* content.js が返信・転送の操作を検知してから数秒だけ付ける (ポップアウトが終われば外す) */
-html.gmx-popping .gA.gt:has(td.I5) {
+/* 前からある下書き (data-gmx-kept) は移さないので、隠さない */
+html.gmx-popping .gA.gt:has(td.I5):not(:has(td.I5[data-gmx-kept])) {
   max-height: 0 !important;
   overflow: hidden !important;
   opacity: 0 !important;
